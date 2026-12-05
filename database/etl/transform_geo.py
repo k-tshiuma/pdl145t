@@ -26,13 +26,12 @@ PROVINCE_NAME_FIXES = {
     "Nord-Ubangi": ("Mongala", "MON"),
 }
 
-# Old territory IDs (from the missing `territories` table) -> canonical territoire_id.
-# Bukavu and Lubumbashi are cities, not territories; the two test clinics there are
-# mapped PROVISIONALLY to the surrounding territory until cities are modelled.
+# Old territory IDs (from the missing `territories` table) -> canonical area ID
+# (a territory from `territoire`, or a city from reference/cities.csv).
 TERRITORY_ID_MAP = {
     "0f637e0e-2373-4689-8c41-2686573ac35c": ("ks01c1", "Kinshasa", "confirmed"),
-    "7ec930ca-24a1-4fb5-9f42-2d941b2ff87a": ("sk03r2", "Kabare (for Bukavu city)", "provisional"),
-    "8928b257-5c6a-46ff-9ebb-39b2842f218f": ("hk03x8", "Kipushi (for Lubumbashi city)", "provisional"),
+    "7ec930ca-24a1-4fb5-9f42-2d941b2ff87a": ("v-bukavu", "Bukavu (city)", "confirmed"),
+    "8928b257-5c6a-46ff-9ebb-39b2842f218f": ("v-lubumbashi", "Lubumbashi (city)", "confirmed"),
 }
 
 
@@ -76,6 +75,20 @@ def main():
             errors.append(f"territory {tid} ({tname}) has unknown province {pid}")
     territory_ids = {t[0] for t in territories}
 
+    # Cities: resolve province names to IDs.
+    province_by_name = {norm(p[1]): p[0] for p in provinces}
+    cities = []
+    with open(OUT_DIR / "cities.csv", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            pid = province_by_name.get(norm(row["province_name"]))
+            if pid is None:
+                errors.append(f"city {row['name']}: unknown province '{row['province_name']}'")
+            cities.append((row["id"], row["name"], pid))
+    city_ids = {c[0] for c in cities}
+    if city_ids & territory_ids:
+        errors.append(f"city IDs collide with territory IDs: {city_ids & territory_ids}")
+    territory_ids |= city_ids
+
     # Clinics and users: remap territory IDs.
     clinic_rows = []
     for cid, cname, old_tid in conn.execute("SELECT id, name, territory_id FROM health_centers ORDER BY name"):
@@ -100,7 +113,7 @@ def main():
     write_csv("user_territory_map.csv",
               ["user_id", "username", "old_territory_id", "territory_id", "province_id"], user_rows)
 
-    print(f"provinces: {len(provinces)}  territories: {len(territories)}  "
+    print(f"provinces: {len(provinces)}  territories: {len(territories)}  cities: {len(cities)}  "
           f"clinics: {len(clinic_rows)}  users: {len(user_rows)}")
     if len(provinces) != 26:
         errors.append(f"expected 26 provinces, got {len(provinces)}")
