@@ -4,6 +4,7 @@ import path from 'path';
 import crypto from 'crypto';
 import QRCode from 'qrcode';
 import { config } from '../config';
+import { getDatabase } from '../database/connection';
 import { logger } from '../utils/logger';
 import { IBirthRepository } from '../repositories/interfaces/IBirthRepository';
 import { IChildRepository } from '../repositories/interfaces/IChildRepository';
@@ -211,7 +212,9 @@ export class PDFService {
     // ── Section : Centre d'enregistrement ────────────────────────────────
     y -= 10;
     y = this.drawSection(page, fontBold, fontRegular, 'ENREGISTREMENT', y, width, navyColor, lightGray);
-    y = this.drawField(page, fontBold, fontRegular, 'Centre de santé', birth.health_center_id, y, textColor);
+    const clinic = await this.clinicInfo(birth.health_center_id);
+    y = this.drawField(page, fontBold, fontRegular, 'Centre de santé', clinic.name, y, textColor);
+    if (clinic.location) y = this.drawField(page, fontBold, fontRegular, 'Localisation', clinic.location, y, textColor);
     y = this.drawField(page, fontBold, fontRegular, 'Date d\'enregistrement', this.formatDateTime(birth.created_at), y, textColor);
 
     // ── Pied de page ──────────────────────────────────────────────────────
@@ -258,6 +261,19 @@ export class PDFService {
   }
 
   // ── Helpers de rendu ──────────────────────────────────────────────────────
+
+  /** Clinic name and "territory or city, province" from the clinics view; the id only if it cannot be read. */
+  private async clinicInfo(clinicId: string): Promise<{ name: string; location: string | null }> {
+    try {
+      const c = await getDatabase()('clinics.v_clinics').where({ id: clinicId })
+        .first('name', 'area_name', 'area_kind', 'province_name');
+      if (!c) return { name: clinicId, location: null };
+      const area = c.area_kind === 'CITY' ? `Ville de ${c.area_name}` : `Territoire de ${c.area_name}`;
+      return { name: c.name, location: c.area_name === c.province_name ? c.province_name : `${area}, ${c.province_name}` };
+    } catch {
+      return { name: clinicId, location: null };
+    }
+  }
 
   /**
    * Text encoded in the certificate's QR code: identifies the record so a printed
