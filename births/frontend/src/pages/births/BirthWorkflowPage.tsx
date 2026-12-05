@@ -1,10 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../stores/auth.store';
 import { useBirthDraftStore } from '../../stores/birth-draft.store';
 import { StepperNav } from '../../components/layout/StepperNav';
 import { NavDock } from '../../components/layout/NavDock';
-import { api } from '../../services/api';
 
 // Steps
 import { SearchParentsStep } from './steps/SearchParentsStep';
@@ -23,18 +22,12 @@ export function BirthWorkflowPage() {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const store = useBirthDraftStore();
-  const [loading, setLoading] = useState(false);
 
-  // Créer un brouillon au chargement si aucun n'existe
+  // The registration's id is generated on the device (it works offline); nothing is
+  // sent to the server until the registration is confirmed on the summary step.
   useEffect(() => {
     if (!store.birthId && user?.healthCenterId) {
-      setLoading(true);
-      api.post('/births/draft', { health_center_id: user.healthCenterId })
-        .then((res) => {
-          store.setBirthId(res.data.data.id);
-        })
-        .catch(console.error)
-        .finally(() => setLoading(false));
+      store.setBirthId(crypto.randomUUID());
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -73,14 +66,6 @@ export function BirthWorkflowPage() {
         return null;
     }
   };
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <p className="text-body-md text-on-surface-variant">Création du brouillon...</p>
-      </div>
-    );
-  }
 
   const isLastStep = store.currentStep === 'certificate';
   const isSummary = store.currentStep === 'summary';

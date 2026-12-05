@@ -4,6 +4,7 @@ import { PDFService } from '../services/pdf.service';
 import { ICertificateRepository } from '../repositories/interfaces/ICertificateRepository';
 import { NotFoundError } from '../utils/errors';
 import { assertOwnClinic } from '../middleware/rbac.middleware';
+import { SyncService } from '../services/sync.service';
 import { z } from 'zod';
 import fs from 'fs';
 import path from 'path';
@@ -39,7 +40,22 @@ export class BirthsController {
     private readonly birthService: BirthService,
     private readonly pdfService: PDFService,
     private readonly certRepo: ICertificateRepository,
+    private readonly syncService: SyncService,
   ) {}
+
+  /**
+   * POST /api/births/sync — completed registrations from the device (online at once, or
+   * later from the offline queue). One result per registration, in the same order.
+   */
+  sync = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { records } = z.object({ records: z.array(z.unknown()).min(1).max(50) }).parse(req.body);
+      const results = await this.syncService.syncBatch(records, req.user!, req.ip);
+      res.json({ success: true, data: { results } });
+    } catch (err) {
+      next(err);
+    }
+  };
 
   /** Loads the birth in the URL and 404s if it belongs to another clinic. */
   private async ownBirth(req: Request) {

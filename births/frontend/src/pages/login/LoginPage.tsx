@@ -10,6 +10,7 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Footer } from '../../components/layout/Footer';
 import type { ApiResponse, LoginResponse } from '../../types';
+import { unlockOnline } from '../../offline/session';
 
 const loginSchema = z.object({
   username: z.string().min(1, 'Nom d\'utilisateur requis'),
@@ -31,7 +32,7 @@ type ChangeFormData = z.infer<typeof changeSchema>;
  */
 function ChangePasswordForm({ credentials, onDone }: {
   credentials: LoginFormData;
-  onDone: (response: LoginResponse) => void;
+  onDone: (response: LoginResponse, password: string) => void;
 }) {
   const [serverError, setServerError] = useState<string | null>(null);
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<ChangeFormData>({
@@ -46,7 +47,7 @@ function ChangePasswordForm({ credentials, onDone }: {
         currentPassword: credentials.password,
         newPassword: data.newPassword,
       });
-      onDone(response.data.data);
+      onDone(response.data.data, data.newPassword);
     } catch (err: any) {
       setServerError(err?.response?.data?.error?.message ?? 'Erreur lors du changement de mot de passe');
     }
@@ -88,9 +89,11 @@ export function LoginPage() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [mustChange, setMustChange] = useState<LoginFormData | null>(null);
 
-  const signIn = ({ accessToken, user }: LoginResponse) => {
+  const signIn = async ({ accessToken, user }: LoginResponse, password: string) => {
     // The refresh token is kept by the browser in an HttpOnly cookie, not in JavaScript.
     setAuth(accessToken!, user);
+    // Unlock this device's offline queue with a key derived from the password (kept in memory only).
+    await unlockOnline(user.username, password);
     navigate('/');
   };
 
@@ -110,7 +113,7 @@ export function LoginPage() {
         setMustChange(data);
         return;
       }
-      signIn(response.data.data);
+      await signIn(response.data.data, data.password);
     } catch (err: any) {
       const message = err?.response?.data?.error?.message ?? 'Erreur de connexion';
       setServerError(message);

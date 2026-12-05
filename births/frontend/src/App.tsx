@@ -5,13 +5,19 @@ import { LoginPage } from './pages/login/LoginPage';
 import { DashboardPage } from './pages/dashboard/DashboardPage';
 import { BirthWorkflowPage } from './pages/births/BirthWorkflowPage';
 import { ToolsPage } from './pages/ToolsPage';
+import { SyncPage } from './pages/sync/SyncPage';
+import { UnlockScreen } from './pages/login/UnlockScreen';
+import { useOfflineStore } from './offline/sync';
 
 /**
  * Route protégée — redirige vers /login si non authentifié.
  */
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  return isAuthenticated ? <>{children}</> : <Navigate to="/login" replace />;
+  const unlocked = useOfflineStore((s) => s.key !== null);
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  // After a reload the offline key is gone from memory: ask for the password (works offline).
+  return unlocked ? <>{children}</> : <UnlockScreen />;
 }
 
 /**
@@ -37,6 +43,7 @@ export function App() {
         >
           <Route path="/" element={<DashboardPage />} />
           <Route path="/births/new" element={<BirthWorkflowPage />} />
+          <Route path="/sync" element={<SyncPage />} />
         </Route>
 
         {/* Fallback */}

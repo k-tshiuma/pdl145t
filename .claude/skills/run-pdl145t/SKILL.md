@@ -54,6 +54,7 @@ Build the three frontends (`npm run build` in each), then `bash deploy/proxy/sta
 - Login and admin API: `cd admin/backend && .venv/Scripts/python -m pytest -q` (needs PostgreSQL).
 - Admin UI in a browser (all services running): `node tests/e2e/phase4_admin_ui.mjs`; screenshots in `.run-logs/shots/phase4-*.png`. Log into the admin UI as `admin.national.test`.
 - Births end to end (all services running): `admin/backend/.venv/Scripts/python tests/e2e/phase3_smoke.py`. Run `database/etl/migrate_sqlite.py --reset` first for a clean data set. Logins are rate-limited to 10 per 15 minutes per IP; start the login service with `LOGIN_RATE_LIMIT="1000 per minute"` for repeated runs.
+- Offline registration (Phase 7): `admin/backend/.venv/Scripts/python tests/e2e/phase7_sync.py` (API), and in a browser `node tests/e2e/phase7_offline.mjs` against the production build served by `npx vite preview --port 4173` in `births/frontend` (the service worker does not run under the dev server). See `docs/phase7-offline.md`.
 - The Births backend and frontend have no unit tests (`npx jest` finds no `tests` folder). Use the driver to check UI changes.
 
 ## Gotchas

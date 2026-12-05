@@ -22,6 +22,7 @@ import { ParentService } from './services/parent.service';
 import { BirthService } from './services/birth.service';
 import { IdentifierService } from './services/identifier.service';
 import { PDFService } from './services/pdf.service';
+import { SyncService } from './services/sync.service';
 
 // Controllers
 import { ParentsController } from './controllers/parents.controller';
@@ -63,7 +64,8 @@ export function createApp() {
 
   // ── Controllers ──────────────────────────────────────────────────────────
   const parentsController = new ParentsController(parentService);
-  const birthsController = new BirthsController(birthService, pdfService, certRepo);
+  const syncService = new SyncService(db, pdfService);
+  const birthsController = new BirthsController(birthService, pdfService, certRepo, syncService);
   const dashboardController = new DashboardController();
 
   // ── Middleware globaux ───────────────────────────────────────────────────

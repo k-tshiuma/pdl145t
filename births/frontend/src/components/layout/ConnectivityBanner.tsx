@@ -1,4 +1,5 @@
 import { useConnectivityStore } from '../../stores/connectivity.store';
+import { useOfflineStore } from '../../offline/sync';
 import { WifiOff, AlertTriangle } from 'lucide-react';
 import { clsx } from 'clsx';
 
@@ -11,7 +12,17 @@ import { clsx } from 'clsx';
  */
 export function ConnectivityBanner() {
   const status = useConnectivityStore((s) => s.status);
+  const pending = useOfflineStore((s) => s.pending);
+  const authNeeded = useOfflineStore((s) => s.authNeeded);
 
+  if (status === 'online' && authNeeded && pending > 0) {
+    return (
+      <div className="sticky top-0 z-50 flex items-center justify-center gap-2 px-4 py-2 text-body-sm font-semibold bg-golden-yellow text-ink" role="status">
+        <AlertTriangle className="w-4 h-4" />
+        <span>Session expirée — reconnectez-vous pour envoyer {pending} enregistrement(s) en attente</span>
+      </div>
+    );
+  }
   if (status === 'online') return null; // Masqué quand connecté normalement
 
   return (
@@ -27,7 +38,7 @@ export function ConnectivityBanner() {
       {status === 'offline' && (
         <>
           <WifiOff className="w-4 h-4" />
-          <span>Mode hors-ligne — Les données seront synchronisées au retour de la connexion</span>
+          <span>Mode hors-ligne — Les enregistrements seront envoyés au retour de la connexion{pending > 0 && ` (${pending} en attente)`}</span>
         </>
       )}
       {status === 'degraded' && (

@@ -4,6 +4,7 @@ import { Input } from '../../../components/ui/Input';
 import { Button } from '../../../components/ui/Button';
 import { useBirthDraftStore } from '../../../stores/birth-draft.store';
 import { api } from '../../../services/api';
+import { useConnectivityStore } from '../../../stores/connectivity.store';
 import type { Parent, PaginatedResponse, ApiResponse } from '../../../types';
 
 interface SearchParentsStepProps {
@@ -17,9 +18,12 @@ export function SearchParentsStep({ onNext }: SearchParentsStepProps) {
   const [results, setResults] = useState<Parent[]>([]);
   const [searched, setSearched] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const offline = useConnectivityStore((s) => s.status === 'offline');
 
   const handleSearch = async () => {
     setLoading(true);
+    setSearchError(null);
     try {
       const params = new URLSearchParams();
       if (searchNin) params.set('nin', searchNin);
@@ -28,8 +32,9 @@ export function SearchParentsStep({ onNext }: SearchParentsStepProps) {
       const { data } = await api.get<ApiResponse<PaginatedResponse<Parent>>>(`/parents?${params}`);
       setResults(data.data.data);
       setSearched(true);
-    } catch (err) {
-      console.error(err);
+    } catch {
+      // Searching needs the server; offline, the parents are entered as new and matched at sync.
+      setSearchError("Recherche impossible sans connexion. Saisissez les parents : les doublons seront vérifiés à l'envoi.");
     } finally {
       setLoading(false);
     }
@@ -87,13 +92,19 @@ export function SearchParentsStep({ onNext }: SearchParentsStepProps) {
           />
         </div>
 
-        <Button onClick={handleSearch} loading={loading} className="gap-2">
+        <Button onClick={handleSearch} loading={loading} disabled={offline} className="gap-2">
           <Search className="w-5 h-5" />
           Rechercher
         </Button>
       </div>
 
       {/* Résultats */}
+      {(searchError || offline) && (
+        <div className="bg-golden-yellow/20 border border-golden-yellow rounded-lg p-3 text-body-sm" role="status">
+          {searchError ?? "Hors ligne : la recherche n'est pas disponible. Saisissez les parents : les doublons seront vérifiés à l'envoi."}
+        </div>
+      )}
+
       {searched && (
         <div className="space-y-3">
           <h3 className="text-headline-sm text-on-surface">
