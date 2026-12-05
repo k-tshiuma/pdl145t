@@ -39,13 +39,13 @@ export interface HealthCenter {
 
 // ─── Auth ────────────────────────────────────────────────────────────────────
 export type RoleName =
-  | 'AGENT_SANTE'
-  | 'SAGE_FEMME'
-  | 'SUPERVISEUR_ZONE'
-  | 'ADMIN_PROVINCIAL'
-  | 'ADMIN_NATIONAL'
-  | 'AUDITEUR'
-  | 'OFFICIER_ETAT_CIVIL';
+  | 'DOCTOR'
+  | 'NURSE'
+  | 'MAID'
+  | 'CIVIL_REGISTRAR'
+  | 'SUPER_ADMIN'
+  | 'ADMIN'
+  | 'AUDITOR';
 
 export interface AuthUser {
   id: string;
@@ -53,6 +53,7 @@ export interface AuthUser {
   firstName?: string;
   lastName?: string;
   roleName: RoleName;
+  accountType: 'ADMIN' | 'STAFF';
   healthCenterId: string | null;
   provinceId: string | null;
   territoryId: string | null;
@@ -60,7 +61,6 @@ export interface AuthUser {
 
 export interface LoginResponse {
   accessToken: string;
-  refreshToken: string;
   user: AuthUser;
 }
 

@@ -3,7 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { Vaccine, Care } from '../../models';
 import { IVaccineRepository, CreateVaccineDTO, CreateCareDTO } from '../interfaces/IVaccineRepository';
 
-export class SqliteVaccineRepository implements IVaccineRepository {
+export class PgVaccineRepository implements IVaccineRepository {
   constructor(private readonly db: Knex) {}
 
   async findByBirthId(birthId: string): Promise<Vaccine[]> {

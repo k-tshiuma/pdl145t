@@ -3,16 +3,17 @@ name: run-pdl145t
 description: Start, run, launch, stop, log into, and screenshot the PDL-145T apps — births (birth registration, Vite+Express/TS) and statistics (demographic dashboard, Vite+Express/JS). Use when asked to run either or both apps, check a change in the browser, or take a screenshot of their UI.
 ---
 
-PDL-145T is two React/Vite web apps, each with its own Express backend. Both backends use the same SQLite database. Start all four processes with `start.sh`. Then drive them with `driver.mjs`, which logs into each frontend in headless Edge and saves screenshots. This was verified on Windows 10 with Git Bash and Node 24.
+PDL-145T is two React/Vite web apps, each with its own Express backend, plus a Python login service shared by both. Births stores its data in PostgreSQL (Docker); statistics still reads the old SQLite file until Phase 5. Start everything with `start.sh`. Then drive them with `driver.mjs`, which logs into each frontend in headless Edge and saves screenshots. This was verified on Windows 10 with Git Bash and Node 24.
 
 All paths below are relative to the repo root `pdl145t/`. `S=.claude/skills/run-pdl145t`.
 
 | app | frontend | backend API | code |
 |---|---|---|---|
-| births | http://localhost:5173 (proxies `/api` → 3001) | http://localhost:3001 | `births/frontend`, `births/backend` (TS, nodemon) |
+| births | http://localhost:5173 (proxies `/api/auth` → 3003, `/api` → 3001) | http://localhost:3001 | `births/frontend`, `births/backend` (TS, nodemon) |
+| login | — | http://localhost:3003 (`/api/auth/*`) | `admin/backend` (Python, FastAPI) |
 | statistics | http://localhost:5174 | http://localhost:3002 | `statistics/frontend`, `statistics/backend` (JS) |
 
-Both backends use `births/backend/data/pdl145t.db`. Statistics opens it **read-only**.
+Births uses PostgreSQL (`deploy/docker-compose.yml`; Docker Desktop must be running). Statistics opens `births/backend/data/pdl145t.db` **read-only**, so it does not see births registered since the PostgreSQL cutover. First-time database and Python setup: `database/README.md`.
 
 ## Setup (once)
 
@@ -26,35 +27,38 @@ S=.claude/skills/run-pdl145t
 ## Run (agent path)
 
 ```bash
-bash $S/start.sh          # starts all 4 in background, polls until every port answers
+bash $S/start.sh          # starts PostgreSQL + all 5 services in background, polls until every port answers
 node $S/driver.mjs        # logs into both apps; or: node $S/driver.mjs births|statistics
-bash $S/stop.sh           # kills listeners on 3001/3002/5173/5174
+bash $S/stop.sh           # kills listeners on 3001/3002/3003/5173/5174 (PostgreSQL keeps running)
 ```
 
 - **Driver output:** the driver prints `births: login OK -> http://localhost:5173/` and does the same for statistics. It exits with code 1 if a login fails, and it prints any browser console errors.
 - **Screenshots:** they go to `.run-logs/shots/<app>-login.png` and `<app>-after-login.png`. Open the after-login images to check the result. Births should show "Tableau De Bord", and statistics should show "Tableau de bord de surveillance démographique nationale" with population numbers.
-- **Logs:** they go to `.run-logs/{births,stats}-{backend,frontend}.log`. `.run-logs/` is gitignored.
+- **Logs:** they go to `.run-logs/{births,stats}-{backend,frontend}.log` and `.run-logs/auth.log`. `.run-logs/` is gitignored.
 - **Driver settings:** you can override `PDL_USER`, `PDL_PASS`, `SHOT_DIR`, and `BROWSER_CHANNEL` (`msedge` by default, or `chrome`).
-- **Seeded users:** the password for every seeded user is `Test1234!`. The users are `admin.national.test`, `agent.test`, `sage.femme.test`, `superviseur.test`, and `auditeur.test` (see `births/backend/src/database/seeds/05_test_users.ts`).
+- **Seeded users:** the password for every seeded user is `Test1234!`. Clinic staff (nurses): `agent.test`, `sage.femme.test`. Admins: `admin.national.test` (super admin), `superviseur.test`, `auditeur.test`. **Births accepts clinic staff only**, so log into births as `agent.test`; admins get 403 there.
 
 API-only smoke check (no browser):
 
 ```bash
-curl -s -X POST -H 'Content-Type: application/json' -d '{"username":"admin.national.test","password":"Test1234!"}' http://localhost:3001/api/auth/login   # {"success":true,"data":{"accessToken":...
+curl -s -X POST -H 'Content-Type: application/json' -d '{"username":"agent.test","password":"Test1234!"}' http://localhost:3003/api/auth/login   # {"success":true,"data":{"accessToken":...
 curl -s -X POST -H 'Content-Type: application/json' -d '{"username":"admin.national.test","password":"Test1234!"}' http://localhost:3002/api/auth/login   # {"token":...
 ```
 
 ## Test
 
-Neither app has tests yet. `npx jest` in `births/backend` fails with `Directory ...births\backend\tests in the roots[0] option was not found`. `npx vitest run` in `births/frontend` reports `No test files found`. Use the driver to check changes.
+- Login service: `cd admin/backend && .venv/Scripts/python -m pytest -q` (needs PostgreSQL).
+- Births end to end (all services running): `admin/backend/.venv/Scripts/python tests/e2e/phase3_smoke.py`. Run `database/etl/migrate_sqlite.py --reset` first for a clean data set. Logins are rate-limited to 10 per 15 minutes per IP; start the login service with `LOGIN_RATE_LIMIT="1000 per minute"` for repeated runs.
+- The Births backend and frontend have no unit tests (`npx jest` finds no `tests` folder). Use the driver to check UI changes.
 
 ## Gotchas
 
 - **Both backends default to port 3001.** The births frontend's Vite proxy is fixed to 3001, so births keeps that port. Statistics runs with `PORT=3002`. Its frontend reads `VITE_API_URL` (see `statistics/frontend/src/services/api.ts`, which falls back to `http://localhost:3001/api`). `start.sh` passes `http://localhost:3002/api`. If you run statistics on its own with `npm run dev`, it calls 3001, which is the births backend.
 - **Port ownership is fixed.** `start.sh` uses `--strictPort`, so a leftover Vite process makes startup fail instead of quietly moving to 5175. Run `stop.sh` first. Killing the `npm` or `nohup` wrapper does not free the port, so `stop.sh` kills the process found by `netstat` with `taskkill /T`.
-- **The births backend sends `/api/health` to a 404.** Smoke-test with `/api/auth/login` instead.
+- **Health checks:** births and the login service answer on `/health` (not `/api/health`).
+- **Refresh cookie over http:** the refresh cookie is `Secure`. Chrome, Edge and Firefox send it to `http://localhost`; Safari does not. For an http setup elsewhere, set `REFRESH_COOKIE_SECURE=false` in `admin/backend/.env`.
 - **The statistics map is always empty.** `statistics/frontend/public/rdc_provinces.geojson` isn't in the repo. The console logs `GeoJSON non trouvé ... Unexpected token '<'` and the map panel shows "Fichier GeoJSON manquant". This is expected and not a launch failure.
-- **The births dashboard counters showed 0 in this check.** The dashboard and its `/api/*` calls still loaded. Statistics showed real data (population 45) from the same database.
+- **The births dashboard shows this month's figures for the user's own clinic.** It reads 0 until a birth is registered in the current month.
 
 ## Troubleshooting
 

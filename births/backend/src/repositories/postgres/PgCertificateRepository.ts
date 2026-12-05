@@ -3,7 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { BirthCertificate, CertificateStatus, LegalStatus } from '../../models';
 import { ICertificateRepository, CreateCertificateDTO } from '../interfaces/ICertificateRepository';
 
-export class SqliteCertificateRepository implements ICertificateRepository {
+export class PgCertificateRepository implements ICertificateRepository {
   constructor(private readonly db: Knex) {}
 
   async findByBirthId(birthId: string): Promise<BirthCertificate | null> {

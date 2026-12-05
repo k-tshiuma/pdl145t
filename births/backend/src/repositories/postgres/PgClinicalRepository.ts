@@ -3,7 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { ClinicalExamination, Screening } from '../../models';
 import { IClinicalRepository, CreateClinicalDTO, CreateScreeningDTO } from '../interfaces/IClinicalRepository';
 
-export class SqliteClinicalRepository implements IClinicalRepository {
+export class PgClinicalRepository implements IClinicalRepository {
   constructor(private readonly db: Knex) {}
 
   async findByBirthId(birthId: string): Promise<ClinicalExamination | null> {

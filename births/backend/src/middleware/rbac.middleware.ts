@@ -1,51 +1,44 @@
 import { Request, Response, NextFunction } from 'express';
-import { RoleName } from '../models';
+import { RoleName, RolePermissions } from '../models';
 import { hasPermission } from '../auth/permissions';
-import { AuthorizationError, AuthenticationError } from '../utils/errors';
+import { AuthorizationError, AuthenticationError, NotFoundError } from '../utils/errors';
 
 /**
- * Middleware RBAC — vérifie que l'utilisateur a les droits nécessaires.
- *
- * @param category - Catégorie de permission (births, parents, certificates, users, audit, sync)
- * @param action - Action dans la catégorie (create, read, validate, etc.)
+ * Births is used by clinic staff only: the token must belong to a staff account
+ * with a current clinic assignment. Run after authMiddleware.
  */
-export function requirePermission(category: string, action: string) {
+export function requireClinicStaff(req: Request, _res: Response, next: NextFunction): void {
+  if (!req.user) return next(new AuthenticationError());
+  if (req.user.accountType !== 'staff' || !req.user.healthCenterId) {
+    return next(new AuthorizationError('Accès réservé au personnel d\'un centre de santé'));
+  }
+  next();
+}
+
+/**
+ * Checks that the user's role allows `action` on `category` (see auth/permissions.ts).
+ */
+export function requirePermission<C extends keyof RolePermissions>(category: C, action: keyof RolePermissions[C] & string) {
   return (req: Request, _res: Response, next: NextFunction): void => {
-    if (!req.user) {
-      return next(new AuthenticationError());
-    }
-
+    if (!req.user) return next(new AuthenticationError());
     const { roleName } = req.user;
-
-    if (!hasPermission(roleName as RoleName, category as any, action)) {
+    if (!hasPermission(roleName as RoleName, category, action)) {
       return next(
         new AuthorizationError(
           `Accès refusé — le rôle "${roleName}" ne peut pas effectuer l'action "${action}" sur "${category}"`
         )
       );
     }
-
     next();
   };
 }
 
 /**
- * Middleware pour les routes réservées à des rôles spécifiques.
+ * Throws NotFound when a record belongs to another clinic, so other clinics'
+ * record IDs cannot be confirmed to exist.
  */
-export function requireRoles(...roles: RoleName[]) {
-  return (req: Request, _res: Response, next: NextFunction): void => {
-    if (!req.user) {
-      return next(new AuthenticationError());
-    }
-
-    if (!roles.includes(req.user.roleName as RoleName)) {
-      return next(
-        new AuthorizationError(
-          `Accès réservé aux rôles : ${roles.join(', ')}`
-        )
-      );
-    }
-
-    next();
-  };
+export function assertOwnClinic(req: Request, healthCenterId: string | null | undefined, entity: string): void {
+  if (!healthCenterId || healthCenterId !== req.user?.healthCenterId) {
+    throw new NotFoundError(entity);
+  }
 }

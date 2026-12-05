@@ -4,7 +4,7 @@ import { Child, CreateChildDTO, PaginatedResult, PaginationParams } from '../../
 import { IChildRepository } from '../interfaces/IChildRepository';
 import { NotFoundError } from '../../utils/errors';
 
-export class SqliteChildRepository implements IChildRepository {
+export class PgChildRepository implements IChildRepository {
   constructor(private readonly db: Knex) {}
 
   async findById(id: string): Promise<Child | null> {

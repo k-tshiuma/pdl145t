@@ -1,6 +1,7 @@
 import { useAuthStore } from '../../stores/auth.store';
 import { LogOut } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { api } from '../../services/api';
 
 /**
  * TopBar — Barre de navigation supérieure
@@ -12,7 +13,9 @@ export function TopBar() {
   const logout = useAuthStore((s) => s.logout);
   const navigate = useNavigate();
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    // Revoke the refresh token on the server; log out locally even if that fails.
+    await api.post('/auth/logout').catch(() => undefined);
     logout();
     navigate('/login');
   };

@@ -33,9 +33,9 @@ export function DashboardPage() {
     fetchStats();
   }, []);
 
-  const canCreate = user?.roleName === 'AGENT_SANTE' ||
-                    user?.roleName === 'SAGE_FEMME' ||
-                    user?.roleName === 'ADMIN_NATIONAL';
+  const canCreate = user?.roleName === 'DOCTOR' ||
+                    user?.roleName === 'NURSE' ||
+                    user?.roleName === 'MAID';
 
   const formatStat = (val: number | null) => val !== null ? val.toString() : '—';
 
