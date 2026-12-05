@@ -45,6 +45,10 @@ curl -s -X POST -H 'Content-Type: application/json' -d '{"username":"agent.test"
 curl -s -X POST -H 'Content-Type: application/json' -d '{"username":"admin.national.test","password":"Test1234!"}' http://localhost:3002/api/auth/login   # {"token":...
 ```
 
+## HTTPS proxy (production-like)
+
+Build the three frontends (`npm run build` in each), then `bash deploy/proxy/start_proxy.sh`: a separate Apache instance from XAMPP's binaries on 8443 (XAMPP's own Apache on 80/443 is not touched). Open `https://births.bcs.localhost:8443`, `https://stats.bcs.localhost:8443`, `https://admin.bcs.localhost:8443` (self-signed certificate from `deploy/proxy/make_dev_cert.py`). Stop with `deploy/proxy/stop_proxy.sh`. Browser check: `node tests/e2e/phase6_proxy.mjs`. Runbook: `docs/phase6-operations.md`.
+
 ## Test
 
 - Login and admin API: `cd admin/backend && .venv/Scripts/python -m pytest -q` (needs PostgreSQL).

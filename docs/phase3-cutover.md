@@ -51,6 +51,9 @@ its own login.
 
 ## Rollback
 
+> **No longer applicable since Phase 6:** the SQLite database is retired and archived
+> read-only. Recover from a PostgreSQL backup instead (`docs/phase6-operations.md`).
+
 The SQLite file `births/backend/data/pdl145t.db` was never modified, so rolling back
 restores the system as it was before Phase 3:
 

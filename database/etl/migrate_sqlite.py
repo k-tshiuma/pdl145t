@@ -7,6 +7,8 @@ transaction, so a failure leaves PostgreSQL unchanged.
 Usage (from the repository root):
     database/.venv/Scripts/python database/etl/migrate_sqlite.py [--sqlite PATH] [--reset]
 
+The default source is the read-only archive ../_backups/pdl145t-2026-12-05/pdl145t.db.
+
 --reset drops and recreates the schemas first (alembic downgrade/upgrade), for rehearsals.
 """
 import argparse
@@ -31,7 +33,8 @@ import bcs_db  # noqa: E402
 import bootstrap_roles  # noqa: E402
 
 ROOT = DATABASE_DIR.parent
-DEFAULT_SQLITE = ROOT / "births" / "backend" / "data" / "pdl145t.db"
+# The SQLite database was retired in Phase 6; its read-only archive is the usual source.
+DEFAULT_SQLITE = ROOT.parent / "_backups" / "pdl145t-2026-12-05" / "pdl145t.db"
 REF = Path(__file__).resolve().parent / "reference"
 
 # Decision 0001: current role -> (target table, new role/category).

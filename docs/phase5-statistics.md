@@ -31,8 +31,7 @@ Nurses, maids and civil registrars are refused.
 ## Figures
 
 - **Population** = registered men + registered women (parents, by sex) + registered
-  children. This is the definition the previous service used; what "population" should
-  mean for the ministry is still an open question.
+  children (decision 0004).
 - **Children** come from **validated** births only; abandoned drafts no longer count.
 - **Geography:** parents are placed by their address (territory, city or province);
   children by the area of the clinic where they were registered. Province and territory

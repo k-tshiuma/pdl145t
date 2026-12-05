@@ -12,6 +12,8 @@ function required(name: string): string {
 
 export const config = {
   port: parseInt(process.env.PORT || '3001', 10),
+  // Only the reverse proxy on this machine should reach the API.
+  host: process.env.BIND_HOST || '127.0.0.1',
   nodeEnv: process.env.NODE_ENV || 'development',
   isDevelopment: (process.env.NODE_ENV || 'development') === 'development',
 

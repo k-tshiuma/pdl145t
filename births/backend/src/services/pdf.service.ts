@@ -2,6 +2,7 @@ import { PDFDocument, rgb, StandardFonts, PDFFont } from 'pdf-lib';
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
+import QRCode from 'qrcode';
 import { config } from '../config';
 import { logger } from '../utils/logger';
 import { IBirthRepository } from '../repositories/interfaces/IBirthRepository';
@@ -102,6 +103,14 @@ export class PDFService {
       font: fontRegular,
       color: rgb(0.8, 0.88, 1),
     });
+
+    // ── QR code de vérification (dans le bandeau, à droite) ───────────────
+    const qrData = this.qrPayload(cert.id, cert.certificate_number, child.system_id, child.birth_datetime);
+    const qrPng = await QRCode.toBuffer(qrData, { type: 'png', errorCorrectionLevel: 'M', margin: 1, width: 300 });
+    const qrImage = await pdfDoc.embedPng(qrPng);
+    const qrSize = 96;
+    page.drawRectangle({ x: width - 40 - qrSize - 4, y: height - 116, width: qrSize + 8, height: qrSize + 8, color: rgb(1, 1, 1) });
+    page.drawImage(qrImage, { x: width - 40 - qrSize, y: height - 112, width: qrSize, height: qrSize });
 
     // ── Titre du document ─────────────────────────────────────────────────
     const titleY = height - 160;
@@ -242,12 +251,28 @@ export class PDFService {
     // Mettre à jour le certificat avec le chemin et le hash
     const relativePath = path.relative(process.cwd(), filePath);
     await this.certRepo.updatePdfPath(certificateId, relativePath, hash);
+    await this.certRepo.updateQrCodeData(certificateId, qrData);
 
     logger.info(`PDF généré : ${filename} (hash: ${hash.slice(0, 8)}...)`);
     return buffer;
   }
 
   // ── Helpers de rendu ──────────────────────────────────────────────────────
+
+  /**
+   * Text encoded in the certificate's QR code: identifies the record so a printed
+   * certificate can be matched to the registry. It is not signed; online
+   * verification against the registry is still to be built.
+   */
+  private qrPayload(certId: string, number: string | null, systemId: string | null, birth: string): string {
+    return [
+      'BCS-PDL145T', 'v1',
+      `CERT:${certId}`,
+      `NUM:${number ?? '-'}`,
+      `CHILD:${systemId ?? '-'}`,
+      `BORN:${String(birth).slice(0, 10)}`,
+    ].join('|');
+  }
 
   private drawSection(
     page: any, fontBold: PDFFont, _fontReg: PDFFont,
