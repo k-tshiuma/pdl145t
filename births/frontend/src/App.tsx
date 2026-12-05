@@ -8,6 +8,7 @@ import { ToolsPage } from './pages/ToolsPage';
 import { SyncPage } from './pages/sync/SyncPage';
 import { DraftsPage } from './pages/births/DraftsPage';
 import { ParentReviewPage } from './pages/parents/ParentReviewPage';
+import { VerifyPage } from './pages/verify/VerifyPage';
 import { UnlockScreen } from './pages/login/UnlockScreen';
 import { useOfflineStore } from './offline/sync';
 
@@ -29,8 +30,10 @@ export function App() {
   return (
     <BrowserRouter>
       <Routes>
-        {/* Route publique */}
+        {/* Routes publiques */}
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/verifier" element={<VerifyPage />} />
+        <Route path="/verifier/:id" element={<VerifyPage />} />
         
         {/* Route Outils (Pregnancy App) */}
         <Route path="/tools" element={<ToolsPage />} />
