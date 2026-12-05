@@ -81,13 +81,28 @@ restore check newer than 8 days. It exits non-zero on any problem.
 
 ## Scheduling (Windows Task Scheduler)
 
-Not registered yet. Commands, run once as the account that will run the jobs:
+Registered on this machine (2026-12-06) by `deploy/scheduled/register_tasks.ps1`, in the
+Task Scheduler folder `\BCS\`, for the signed-in user (Docker Desktop also needs a
+signed-in user):
 
-```bat
-schtasks /Create /TN "BCS\Backup" /SC DAILY /ST 02:00 /TR "C:\xampp\htdocs\BCS\pdl145t\database\.venv\Scripts\python.exe C:\xampp\htdocs\BCS\pdl145t\database\ops\backup.py"
-schtasks /Create /TN "BCS\RestoreCheck" /SC WEEKLY /D SUN /ST 03:00 /TR "C:\xampp\htdocs\BCS\pdl145t\database\.venv\Scripts\python.exe C:\xampp\htdocs\BCS\pdl145t\database\ops\restore_check.py"
-schtasks /Create /TN "BCS\HealthCheck" /SC MINUTE /MO 15 /TR "C:\xampp\htdocs\BCS\pdl145t\database\.venv\Scripts\python.exe C:\xampp\htdocs\BCS\pdl145t\database\ops\healthcheck.py"
-```
+| Task | When | Job |
+| --- | --- | --- |
+| `\BCS\Backup` | daily 02:00 | `database/ops/backup.py` |
+| `\BCS\RestoreCheck` | Sundays 03:00 | `database/ops/restore_check.py` |
+| `\BCS\HealthCheck` | every 15 minutes | `database/ops/healthcheck.py` |
+
+- Each task runs `wscript run_hidden.vbs <job>` → `run_job.cmd <job>`: no console window
+  appears, each run is appended to `.run-logs/ops/<job>.log` with its exit code, and the
+  exit code is the task's "Last Run Result" (0 = OK).
+- Runs missed while the PC was off or asleep start as soon as possible; a second copy never
+  starts while one is running; jobs are stopped after 1 h (health check: 15 min).
+- Run one now: `Start-ScheduledTask -TaskPath '\BCS\' -TaskName Backup`. Status:
+  `Get-ScheduledTask -TaskPath '\BCS\' | Get-ScheduledTaskInfo`.
+- Re-run the script to update the tasks; `register_tasks.ps1 -Remove` deletes them.
+- On a server, register them for a service account with "run whether the user is signed in
+  or not", once PostgreSQL and the APIs run as services.
+- The health check fails whenever the APIs or the proxy are not running, as on a
+  development PC between sessions.
 
 A failed health check only shows as the task's exit code; connect it to an alert
 (e-mail, monitoring tool) on the server.
@@ -139,7 +154,8 @@ validated by the civil registrar).
 - [ ] Run the APIs and the proxy as services that restart on failure and at boot
       (Windows: NSSM or similar; Linux: systemd).
 - [ ] Firewall: only 443 (and 80 for the redirect) open; PostgreSQL and the APIs stay local.
-- [ ] Register the scheduled tasks; copy backups to encrypted off-machine storage.
+- [ ] Register the scheduled tasks for the server's service account (done on this PC for the
+      signed-in user); copy backups to encrypted off-machine storage.
 - [ ] `VERIFY_BASE_URL` set to the public Births address, so printed QR codes open the
       real verification page.
 - [ ] A current Apache release on the production server (XAMPP here has 2.4.48).
