@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { ParentService } from '../services/parent.service';
+import { ParentReviewService } from '../services/parent-review.service';
 import { z } from 'zod';
 
 const searchSchema = z.object({
@@ -37,7 +38,32 @@ export const createParentSchema = z.object({
 });
 
 export class ParentsController {
-  constructor(private readonly parentService: ParentService) {}
+  constructor(
+    private readonly parentService: ParentService,
+    private readonly reviewService: ParentReviewService,
+  ) {}
+
+  /** GET /api/parents/reviews — possible duplicates flagged in this clinic. */
+  listReviews = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      res.json({ success: true, data: await this.reviewService.list(req.user!.healthCenterId!) });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  /** POST /api/parents/reviews/:id/resolve — { action, nin? } */
+  resolveReview = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { action, nin } = z.object({
+        action: z.enum(['merge', 'different', 'confirm', 'undo']),
+        nin: z.string().max(20).optional().nullable(),
+      }).parse(req.body);
+      res.json({ success: true, data: await this.reviewService.resolve(req.params.id, action, req.user!, nin) });
+    } catch (err) {
+      next(err);
+    }
+  };
 
   search = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {

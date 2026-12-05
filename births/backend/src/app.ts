@@ -24,6 +24,7 @@ import { IdentifierService } from './services/identifier.service';
 import { PDFService } from './services/pdf.service';
 import { SyncService } from './services/sync.service';
 import { DraftService } from './services/draft.service';
+import { ParentReviewService } from './services/parent-review.service';
 
 // Controllers
 import { ParentsController } from './controllers/parents.controller';
@@ -64,7 +65,7 @@ export function createApp() {
   const birthService = new BirthService(birthRepo, childRepo, certRepo, auditRepo, identifierService);
 
   // ── Controllers ──────────────────────────────────────────────────────────
-  const parentsController = new ParentsController(parentService);
+  const parentsController = new ParentsController(parentService, new ParentReviewService(db));
   const syncService = new SyncService(db, pdfService);
   const draftService = new DraftService(db, pdfService);
   const birthsController = new BirthsController(birthService, pdfService, certRepo, syncService, draftService);

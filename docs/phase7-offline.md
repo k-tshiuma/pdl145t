@@ -92,10 +92,30 @@ draft already handled 409. API: `GET /api/births/drafts`, `POST /api/births/:id/
 `POST /api/births/:id/draft/reject`. Tests: `tests/e2e/drafts_confirm.py` (17/17) and
 `tests/e2e/drafts_ui.mjs` (10/10 in a browser).
 
+## Reviewing possible duplicate parents
+
+Each flag raised at sync is stored in `family.parent_review_flags` (migration `0005`) and
+reviewed by a doctor or nurse of the clinic where it was raised, on **Doublons possibles**
+(dashboard entry with the count). The page compares the two records side by side, with
+differences highlighted and each record's children listed.
+
+| Flag | Decision | Effect |
+| --- | --- | --- |
+| Possible duplicate (same name and birth date) | Même personne — fusionner | Children move to the existing record, which gains the fields it lacked; the new record is deleted. Not offered when the two national IDs differ. |
+| | Personnes différentes | Flag closed, both records kept |
+| Linked by national ID | Lien correct | Flag closed |
+| | Lien erroné — séparer | A new record is created from what was typed (without that ID, or with a corrected one) and the child moves to it |
+
+The review is in Births, not the Administration app: the Administration service
+deliberately cannot read parents' personal data, and only Births writes family records.
+Every decision is audited (`PARENT_REVIEW_*`). API: `GET /api/parents/reviews`,
+`POST /api/parents/reviews/:id/resolve` with `action` = `merge` | `different` | `confirm` |
+`undo` (and `nin` for undo). Tests: `tests/e2e/parent_review.py` (19/19),
+`tests/e2e/parent_review_ui.mjs` (9/9). Flags raised before migration `0005` (test data)
+were not back-filled.
+
 ## Known gaps
 
-- Possible duplicate parents are flagged in the sync receipt and the audit log, but there
-  is no review screen in the Administration app yet.
 - The old `POST /api/births/draft` and `/:id/confirm` endpoints remain for compatibility;
   the UI no longer uses them.
 - Offline, the app cannot search parents registered elsewhere.
