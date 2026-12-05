@@ -1,0 +1,110 @@
+"""Phase 5 contract check: the Python Statistics service against the legacy Node one.
+
+Both are queried with the same filters on the same data (PostgreSQL freshly migrated
+from the SQLite file the Node service reads). Every endpoint is compared; every
+difference must be listed in EXPECTED below with its reason, or the check fails.
+
+Prerequisites:
+  database/.venv/Scripts/python database/etl/migrate_sqlite.py --reset
+  login service :3003, Python statistics :3002,
+  legacy Node statistics :3012  (cd statistics/backend-node-legacy && PORT=3012 npm start)
+
+Run from the repository root:
+  statistics/backend/.venv/Scripts/python tests/contract/stats_parity.py
+Writes docs/phase5-stats-parity.md.
+"""
+import json
+import sys
+from datetime import date
+from pathlib import Path
+
+import httpx
+
+ROOT = Path(__file__).resolve().parents[2]
+NEW, OLD, AUTH = "http://localhost:3002/api", "http://localhost:3012/api", "http://localhost:3003/api"
+USER, PASSWORD = "admin.national.test", "Test1234!"
+
+# Known, intended differences: (case name, field) -> reason. Anything else fails the check.
+BROKEN_FILTER = ("The legacy service could not link clinics to provinces (clinic territory IDs matched no "
+                 "territory, see docs/decisions/0001), so its province and territory filters always counted 0 "
+                 "children. The new service finds the 3 Kinshasa births.")
+EXPECTED = {
+    ("kpi Kinshasa", "enfants"): BROKEN_FILTER,
+    ("kpi Kinshasa", "population_totale"): BROKEN_FILTER,
+    ("geo", "provinces"): "Province names corrected: the legacy table swapped Bas-Uélé/Tshopo and "
+                          "Mongala/Nord-Ubangi relative to their IDs (decision 0001). Same 26 IDs.",
+    ("geo", "territoires"): "Cities (villes) are now listed with territories: 146 territories + 33 cities. "
+                            "Each entry also has a `kind` field.",
+    ("pyramid", "*"): "Parents with no birth date are no longer counted as aged 0 (they were put in 00-04). "
+                      "Children are counted from validated births only, not from every child record.",
+    ("map", "*"): "Adds children_count and population; parents_count now counts parents with sex M/F. "
+                  "The map now colours provinces by `population` (parents + children).",
+    ("export", "*"): "One row per territory and city with Hommes, Femmes, Enfants and Population (was territories "
+                     "only, parents only). Filters now apply to territories too.",
+}
+
+
+def get(base, path, token, params=None):
+    r = httpx.get(f"{base}{path}", params=params, headers={"Authorization": f"Bearer {token}"}, timeout=30)
+    r.raise_for_status()
+    return r.json() if "json" in r.headers.get("content-type", "") else r.text
+
+
+def main():
+    old_token = httpx.post(f"{OLD}/auth/login", json={"username": USER, "password": PASSWORD}).json()["token"]
+    new_token = httpx.post(f"{AUTH}/auth/login", json={"username": USER, "password": PASSWORD}).json()["data"]["accessToken"]
+    kinshasa = next(p["id"] for p in get(NEW, "/stats/geo", new_token)["provinces"] if p["province_name"] == "Kinshasa")
+
+    cases = [
+        ("kpi", "/stats/kpi", {}),
+        ("kpi Kinshasa", "/stats/kpi", {"province_id": kinshasa}),
+        ("kpi empty filters", "/stats/kpi", {"province_id": "", "territory_id": ""}),
+        ("geo", "/stats/geo", {}),
+        ("pyramid", "/stats/pyramid", {}),
+        ("map", "/stats/map", {}),
+        ("export", "/stats/export", {}),
+    ]
+    lines, unexplained = [], []
+    for name, path, params in cases:
+        old, new = get(OLD, path, old_token, params), get(NEW, path, new_token, params)
+        key = name
+        if old == new:
+            lines.append(f"| {name} | identical | |")
+            continue
+        if isinstance(old, dict) and isinstance(new, dict):
+            fields = sorted(k for k in set(old) | set(new) if old.get(k) != new.get(k))
+        else:
+            fields = ["*"]
+        for field in fields:
+            reason = EXPECTED.get((key, field)) or EXPECTED.get((key, "*"))
+            summary = (f"{len(old.get(field, []))} → {len(new.get(field, []))} entries"
+                       if isinstance(old, dict) and isinstance(old.get(field), list)
+                       else f"`{json.dumps(old if field == '*' else old.get(field))[:80]}` → "
+                            f"`{json.dumps(new if field == '*' else new.get(field))[:80]}`")
+            lines.append(f"| {name} | {'expected' if reason else '**UNEXPECTED**'}: {field} {summary} | {reason or ''} |")
+            if not reason:
+                unexplained.append(f"{name}.{field}")
+
+    report = ROOT / "docs" / "phase5-stats-parity.md"
+    report.write_text("\n".join([
+        "# Statistics: Python vs legacy Node service",
+        "",
+        f"Run on {date.today().isoformat()} against PostgreSQL freshly migrated from `pdl145t.db` "
+        "(the same data the Node service reads). Generated by `tests/contract/stats_parity.py`.",
+        "",
+        f"Result: **{'all differences explained' if not unexplained else f'{len(unexplained)} unexplained'}**.",
+        "",
+        "| Endpoint | Outcome | Reason |",
+        "| --- | --- | --- |",
+        *lines,
+        "",
+    ]), encoding="utf-8")
+    print("\n".join(lines))
+    print(f"\nreport: {report.relative_to(ROOT)}")
+    if unexplained:
+        print("UNEXPLAINED:", ", ".join(unexplained))
+    return 1 if unexplained else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

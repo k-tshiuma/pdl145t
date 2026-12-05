@@ -25,8 +25,8 @@ export default function MapRDC({ data, selectedProvince }: { data: any[], select
     // Si la province est sélectionnée, on la met en surbrillance (Or PDL-145T)
     const isSelected = selectedProvince && stat?.id === selectedProvince;
 
-    // Calcul bidon de couleur en fonction de la population pour la carte choroplèthe
-    const population = stat ? stat.parents_count : 0;
+    // Registered population (parents + children) per province
+    const population = stat ? stat.population : 0;
     const fillColor = isSelected ? '#D97706' :
                       population > 50 ? '#0B3056' :
                       population > 10 ? '#3B82F6' :
@@ -48,7 +48,7 @@ export default function MapRDC({ data, selectedProvince }: { data: any[], select
     layer.bindTooltip(`
       <div class="text-sm">
         <strong class="text-pdl-primary">${provinceName}</strong><br/>
-        Population enregistrée: ${stat ? stat.parents_count : 'Données non dispo'}
+        Population enregistrée: ${stat ? stat.population : 'Données non dispo'}
       </div>
     `, { sticky: true });
   };

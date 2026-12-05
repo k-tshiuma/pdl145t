@@ -111,7 +111,7 @@ export default function Dashboard() {
               >
                 <option value="">Tous les territoires</option>
                 {availableTerritories.map((t: any) => (
-                  <option key={t.id} value={t.id}>{t.name}</option>
+                  <option key={t.id} value={t.id}>{t.kind === 'CITY' ? `${t.name} (ville)` : t.name}</option>
                 ))}
               </select>
             </div>

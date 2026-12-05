@@ -1,8 +1,9 @@
 import axios from 'axios';
 
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3002/api';
+// Same origin by default: the Vite proxy (and the reverse proxy in production) sends
+// /api/auth to the login service and /api/stats to the Statistics service.
+const API_URL = import.meta.env.VITE_API_URL ?? '/api';
 
-// Set up Axios interceptor for JWT
 axios.interceptors.request.use((config) => {
   const token = localStorage.getItem('token');
   if (token) {
@@ -11,16 +12,49 @@ axios.interceptors.request.use((config) => {
   return config;
 });
 
-export const login = async (username: string, password: string) => {
-  const response = await axios.post(`${API_URL}/auth/login`, { username, password });
-  if (response.data.token) {
-    localStorage.setItem('token', response.data.token);
-    localStorage.setItem('user', JSON.stringify(response.data.user));
+// On an expired access token, renew it once through the refresh cookie, then retry.
+axios.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const original = error.config;
+    if (error.response?.status === 401 && original && !original._retry && !original.url?.includes('/auth/')) {
+      original._retry = true;
+      try {
+        const { data } = await axios.post(`${API_URL}/auth/refresh`, null, { withCredentials: true });
+        localStorage.setItem('token', data.data.accessToken);
+        original.headers.Authorization = `Bearer ${data.data.accessToken}`;
+        return axios(original);
+      } catch {
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        window.location.href = '/';
+      }
+    }
+    return Promise.reject(error);
   }
-  return response.data;
+);
+
+/** Message from an API error ({success: false, error: {code, message}}). */
+export const errorMessage = (err: any, fallback = 'Erreur de connexion'): string =>
+  err?.response?.data?.error?.message ?? err?.message ?? fallback;
+
+export const login = async (username: string, password: string) => {
+  const { data } = await axios.post(`${API_URL}/auth/login`, { username, password });
+  if (data.data.passwordChangeRequired) {
+    throw new Error("Mot de passe provisoire : changez-le d'abord dans l'application d'administration.");
+  }
+  const { accessToken, user } = data.data;
+  if (user.accountType !== 'ADMIN') {
+    await axios.post(`${API_URL}/auth/logout`).catch(() => undefined);
+    throw new Error('Les statistiques sont réservées aux administrateurs et auditeurs.');
+  }
+  localStorage.setItem('token', accessToken);
+  localStorage.setItem('user', JSON.stringify({ ...user, role: user.roleName }));
+  return data.data;
 };
 
-export const logout = () => {
+export const logout = async () => {
+  await axios.post(`${API_URL}/auth/logout`).catch(() => undefined);
   localStorage.removeItem('token');
   localStorage.removeItem('user');
   window.location.href = '/';
@@ -59,4 +93,3 @@ export const downloadCSV = async (province_id?: string, territory_id?: string) =
   link.click();
   document.body.removeChild(link);
 };
-

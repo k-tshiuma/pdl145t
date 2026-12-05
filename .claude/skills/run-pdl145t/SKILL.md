@@ -3,7 +3,7 @@ name: run-pdl145t
 description: Start, run, launch, stop, log into, and screenshot the PDL-145T apps — births (birth registration, Vite+Express/TS) and statistics (demographic dashboard, Vite+Express/JS). Use when asked to run either or both apps, check a change in the browser, or take a screenshot of their UI.
 ---
 
-PDL-145T is two React/Vite web apps, each with its own Express backend, plus a Python login service shared by both. Births stores its data in PostgreSQL (Docker); statistics still reads the old SQLite file until Phase 5. Start everything with `start.sh`. Then drive them with `driver.mjs`, which logs into each frontend in headless Edge and saves screenshots. This was verified on Windows 10 with Git Bash and Node 24.
+PDL-145T has three React/Vite web apps: births (Express backend), statistics (Python backend) and admin (Python backend, which also serves the shared login). All data is in PostgreSQL (Docker). Start everything with `start.sh`. Then drive them with `driver.mjs`, which logs into each frontend in headless Edge and saves screenshots. This was verified on Windows 10 with Git Bash and Node 24.
 
 All paths below are relative to the repo root `pdl145t/`. `S=.claude/skills/run-pdl145t`.
 
@@ -11,9 +11,9 @@ All paths below are relative to the repo root `pdl145t/`. `S=.claude/skills/run-
 |---|---|---|---|
 | births | http://localhost:5173 (proxies `/api/auth` → 3003, `/api` → 3001) | http://localhost:3001 | `births/frontend`, `births/backend` (TS, nodemon) |
 | admin | http://localhost:5175 (proxies `/api` → 3003) | http://localhost:3003 (`/api/auth/*`, `/api/admin/*`) | `admin/frontend`, `admin/backend` (Python, FastAPI) |
-| statistics | http://localhost:5174 | http://localhost:3002 | `statistics/frontend`, `statistics/backend` (JS) |
+| statistics | http://localhost:5174 (proxies `/api/auth` → 3003, `/api` → 3002) | http://localhost:3002 | `statistics/frontend`, `statistics/backend` (Python, FastAPI) |
 
-Births uses PostgreSQL (`deploy/docker-compose.yml`; Docker Desktop must be running). Statistics opens `births/backend/data/pdl145t.db` **read-only**, so it does not see births registered since the PostgreSQL cutover. First-time database and Python setup: `database/README.md`.
+All services use PostgreSQL (`deploy/docker-compose.yml`; Docker Desktop must be running). Statistics reads only the de-identified views. First-time database and Python setup: `database/README.md`, `docs/phase5-statistics.md`. The old Node statistics backend is kept in `statistics/backend-node-legacy` (reads the SQLite file) only for the parity check.
 
 ## Setup (once)
 
@@ -54,7 +54,8 @@ curl -s -X POST -H 'Content-Type: application/json' -d '{"username":"admin.natio
 
 ## Gotchas
 
-- **Both backends default to port 3001.** The births frontend's Vite proxy is fixed to 3001, so births keeps that port. Statistics runs with `PORT=3002`. Its frontend reads `VITE_API_URL` (see `statistics/frontend/src/services/api.ts`, which falls back to `http://localhost:3001/api`). `start.sh` passes `http://localhost:3002/api`. If you run statistics on its own with `npm run dev`, it calls 3001, which is the births backend.
+- **Ports are fixed:** births API 3001, statistics API 3002, login + admin API 3003. Each frontend's Vite proxy sends `/api` to its own backend (and `/api/auth` to 3003), so the frontends need no `VITE_API_URL`; same-origin requests are required for the refresh cookie.
+- **Statistics loads its data after login.** The driver's after-login screenshot can show "Province (0)" if it is taken before the API answers; wait a few seconds before judging the page.
 - **Port ownership is fixed.** `start.sh` uses `--strictPort`, so a leftover Vite process makes startup fail instead of quietly moving to 5175. Run `stop.sh` first. Killing the `npm` or `nohup` wrapper does not free the port, so `stop.sh` kills the process found by `netstat` with `taskkill /T`.
 - **Health checks:** births and the login service answer on `/health` (not `/api/health`).
 - **Refresh cookie over http:** the refresh cookie is `Secure`. Chrome, Edge and Firefox send it to `http://localhost`; Safari does not. For an http setup elsewhere, set `REFRESH_COOKIE_SECURE=false` in `admin/backend/.env`.

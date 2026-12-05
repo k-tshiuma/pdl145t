@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { login } from '../services/api';
+import { errorMessage, login } from '../services/api';
 import { Shield } from 'lucide-react';
 
 export default function Login({ onLogin }: { onLogin: () => void }) {
@@ -16,7 +16,7 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
       await login(username, password);
       onLogin();
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Erreur de connexion');
+      setError(errorMessage(err));
     } finally {
       setLoading(false);
     }
