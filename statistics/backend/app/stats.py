@@ -156,6 +156,26 @@ def province_map(viewer: Viewer = Depends(current_viewer)):
     return [{**r, "id": str(r["id"]), "population": r["parents_count"] + r["children_count"]} for r in rows]
 
 
+@router.get("/map/territories")
+def territory_map(viewer: Viewer = Depends(current_viewer)):
+    """Registered population per territory (and city with its own outline), keyed by OCHA p-code
+    for the territory map (decision 0003). Parents are counted where their address gives a
+    territory or city; children by the area of their clinic."""
+    w, params = Area(viewer.province_id, viewer.area_id).where("g")
+    with engine.connect() as conn:
+        rows = conn.execute(text(f"""
+            SELECT g.area_id, g.area_pcode AS pcode, g.area_name AS name, g.area_kind AS kind,
+                   g.province_id, g.province_name,
+                   (SELECT count(*) FROM family.v_stats_parents p
+                    WHERE p.area_id = g.area_id AND p.gender IN ('M', 'F')) AS parents_count,
+                   (SELECT count(*) FROM family.v_stats_births b
+                    WHERE b.area_id = g.area_id AND b.status = 'VALIDATED') AS children_count
+            FROM clinics.v_geo g WHERE g.area_pcode IS NOT NULL AND {w} ORDER BY g.area_pcode
+        """), params).mappings().all()
+    return [{**r, "province_id": str(r["province_id"]), "population": r["parents_count"] + r["children_count"]}
+            for r in rows]
+
+
 def area_rows(conn, area: Area):
     w, params = area.where("g")
     return conn.execute(text(f"""
@@ -183,8 +203,8 @@ def export(format: Optional[str] = None, area: Area = Depends(filters), viewer: 
         conn.execute(text("""
             INSERT INTO audit.events (service, actor_type, actor_id, actor_username, action, result,
                                       ip_address, user_agent, new_values)
-            VALUES ('statistics', 'ADMIN', :id, :username, 'STATS_EXPORT', 'SUCCESS', :ip, :ua, CAST(:details AS jsonb))
-        """), {"id": viewer.id, "username": viewer.username, "ip": viewer.ip, "ua": viewer.user_agent,
+            VALUES ('statistics', :actor_type, :id, :username, 'STATS_EXPORT', 'SUCCESS', :ip, :ua, CAST(:details AS jsonb))
+        """), {"actor_type": viewer.account_type, "id": viewer.id, "username": viewer.username, "ip": viewer.ip, "ua": viewer.user_agent,
                "details": json.dumps({"format": format or "json", "province_id": area.province_id,
                                       "area_id": area.area_id, "rows": len(rows)})})
     if format != "csv":

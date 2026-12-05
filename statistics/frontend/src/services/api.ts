@@ -41,12 +41,13 @@ export const errorMessage = (err: any, fallback = 'Erreur de connexion'): string
 export const login = async (username: string, password: string) => {
   const { data } = await axios.post(`${API_URL}/auth/login`, { username, password });
   if (data.data.passwordChangeRequired) {
-    throw new Error("Mot de passe provisoire : changez-le d'abord dans l'application d'administration.");
+    throw new Error("Mot de passe provisoire : changez-le d'abord (application des naissances ou d'administration).");
   }
   const { accessToken, user } = data.data;
-  if (user.accountType !== 'ADMIN') {
+  // Admins, auditors and doctors (decision 0003); the API enforces the same rule.
+  if (user.accountType !== 'ADMIN' && user.roleName !== 'DOCTOR') {
     await axios.post(`${API_URL}/auth/logout`).catch(() => undefined);
-    throw new Error('Les statistiques sont réservées aux administrateurs et auditeurs.');
+    throw new Error('Les statistiques sont réservées aux administrateurs, auditeurs et médecins.');
   }
   localStorage.setItem('token', accessToken);
   localStorage.setItem('user', JSON.stringify({ ...user, role: user.roleName }));
@@ -79,6 +80,12 @@ export const fetchPyramid = async (province_id?: string, territory_id?: string) 
 
 export const fetchMapData = async () => {
   const response = await axios.get(`${API_URL}/stats/map`);
+  return response.data;
+};
+
+/** Registered population per territory, keyed by OCHA p-code (territory map). */
+export const fetchTerritoryMap = async () => {
+  const response = await axios.get(`${API_URL}/stats/map/territories`);
   return response.data;
 };
 

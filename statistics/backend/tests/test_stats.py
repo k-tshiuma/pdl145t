@@ -26,7 +26,9 @@ def expected_kpi(owner, province=None):
     ({"role": "ADMIN"}, 200),
     ({"role": "AUDITOR"}, 200),
     ({"typ": "staff", "role": "NURSE"}, 403),
-    ({"typ": "staff", "role": "DOCTOR"}, 403),
+    ({"typ": "staff", "role": "MAID"}, 403),
+    ({"typ": "staff", "role": "DOCTOR", "province_id": "e731b573-d493-4329-98cd-e8ca4b1a9db8"}, 200),
+    ({"typ": "staff", "role": "DOCTOR"}, 403),  # no assignment, no province
     ({"role": "SUPER_ADMIN", "expired": True}, 401),
 ])
 def test_who_can_see_statistics(client, as_role, claims, status):
@@ -115,6 +117,18 @@ def test_area_scoped_admin(client, as_role, geo, bukavu_data):
     assert [t["id"] for t in client.get("/api/stats/geo", headers=h).json()["territoires"]] == ["v-bukavu"]
 
 
+def test_doctor_sees_own_province_only(client, as_role, owner, geo, bukavu_data):
+    h = as_role(typ="staff", role="DOCTOR", province_id=geo["sud_kivu"], area_id="v-bukavu", clinic_id="x")
+    assert client.get("/api/stats/kpi", headers=h).json() == expected_kpi(owner, geo["sud_kivu"])  # whole province
+    assert client.get(f"/api/stats/kpi?province_id={geo['kinshasa']}", headers=h).status_code == 403
+    assert client.get("/api/stats/kpi?territory_id=sk03r2", headers=h).status_code == 200
+    assert [p["province_name"] for p in client.get("/api/stats/map", headers=h).json()] == ["Sud-Kivu"]
+    before = owner.execute("SELECT count(*) FROM audit.events WHERE action = 'STATS_EXPORT' AND actor_type = 'STAFF'").fetchone()[0]
+    assert client.get("/api/stats/export?format=csv", headers=h).status_code == 200
+    after = owner.execute("SELECT count(*) FROM audit.events WHERE action = 'STATS_EXPORT' AND actor_type = 'STAFF'").fetchone()[0]
+    assert after == before + 1
+
+
 def test_scope_claims_ignored_for_super_admin(client, as_role, geo, owner):
     h = as_role(role="SUPER_ADMIN", province_id=geo["sud_kivu"])
     assert client.get("/api/stats/kpi", headers=h).json() == expected_kpi(owner)
@@ -143,3 +157,28 @@ def test_service_role_cannot_reach_identities(owner):
     with psycopg.connect(bcs_db.conninfo("bcs_stats")) as conn:
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             conn.execute("SELECT first_names, nin FROM family.parents")
+
+
+# ── Territory map (decision 0003) ───────────────────────────────────────────────
+
+def test_territory_map_counts_by_pcode(client, as_role, owner, bukavu_data):
+    rows = client.get("/api/stats/map/territories", headers=as_role()).json()
+    with_pcode = owner.execute("SELECT count(*) FROM clinics.areas WHERE pcode IS NOT NULL").fetchone()[0]
+    assert len(rows) == with_pcode and with_pcode >= 146
+    assert len({r["pcode"] for r in rows}) == len(rows)
+    by_area = {r["area_id"]: r for r in rows}
+    bukavu = by_area.get("v-bukavu")
+    if bukavu:  # Bukavu has its own OCHA outline
+        assert (bukavu["parents_count"], bukavu["children_count"], bukavu["population"]) == (1, 1, 2)
+    total = sum(r["children_count"] for r in rows)
+    validated_with_outline = owner.execute(
+        "SELECT count(*) FROM family.births b JOIN clinics.clinics c ON c.id = b.health_center_id "
+        "JOIN clinics.areas a ON a.id = c.area_id WHERE b.status = 'VALIDATED' AND a.pcode IS NOT NULL").fetchone()[0]
+    assert total == validated_with_outline
+
+
+def test_territory_map_respects_zone(client, as_role, geo):
+    rows = client.get("/api/stats/map/territories", headers=as_role(role="ADMIN", province_id=geo["sud_kivu"])).json()
+    assert rows and {r["province_name"] for r in rows} == {"Sud-Kivu"}
+    doctor = as_role(typ="staff", role="DOCTOR", province_id=geo["kinshasa"])
+    assert {r["province_name"] for r in client.get("/api/stats/map/territories", headers=doctor).json()} == {"Kinshasa"}

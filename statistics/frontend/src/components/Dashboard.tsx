@@ -1,5 +1,5 @@
-import React, { useEffect, useState, useRef } from 'react';
-import { fetchKPIs, fetchGeo, fetchPyramid, fetchMapData, downloadCSV } from '../services/api';
+import { useEffect, useState, useRef } from 'react';
+import { fetchKPIs, fetchGeo, fetchPyramid, fetchTerritoryMap, downloadCSV } from '../services/api';
 import { Users, User, Baby, MapPin, Download, FileText } from 'lucide-react';
 import AgePyramid from './AgePyramid';
 import MapRDC from './MapRDC';
@@ -39,7 +39,7 @@ export default function Dashboard() {
     async function init() {
       try {
         const geoData = await fetchGeo();
-        const mapStats = await fetchMapData();
+        const mapStats = await fetchTerritoryMap();
         setGeo(geoData);
         setMapData(mapStats);
       } catch (err) {}
@@ -160,7 +160,8 @@ export default function Dashboard() {
               <div className="col-span-2 bg-pdl-surface border border-pdl-border rounded-lg p-4 flex flex-col">
                 <h2 className="text-lg font-bold text-pdl-primary mb-4 flex items-center gap-2"><MapPin size={20} /> Cartographie Démographique RDC</h2>
                 <div className="flex-1 min-h-[400px]">
-                  <MapRDC data={mapData} selectedProvince={selectedProvince} />
+                  <MapRDC data={mapData} selectedProvince={selectedProvince} selectedTerritory={selectedTerritory}
+                          onSelectTerritory={(provinceId, areaId) => { setSelectedProvince(provinceId); setSelectedTerritory(areaId); }} />
                 </div>
               </div>
               <div className="col-span-1 bg-pdl-surface border border-pdl-border rounded-lg p-4 flex flex-col">

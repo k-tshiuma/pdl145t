@@ -59,6 +59,9 @@ def check_counts(r, src, pg):
     users = src.execute("SELECT count(*) FROM users").fetchone()[0]
     accounts = pg.execute("SELECT (SELECT count(*) FROM admin.admins) + (SELECT count(*) FROM personnel.staff) AS n").fetchone()["n"]
     r.check("Row counts", "users → admins + staff", users == accounts, f"SQLite {users}, PostgreSQL {accounts}")
+    if (m.REF / "area_pcodes.csv").exists():
+        without = pg.execute("SELECT count(*) AS n FROM clinics.areas WHERE kind = 'TERRITORY' AND pcode IS NULL").fetchone()["n"]
+        r.check("Row counts", "every territory has an OCHA p-code", without == 0, f"{without} without")
     for target, n in (("clinics.provinces", 26), ("clinics.areas", 146 + len(m.read_csv("cities.csv")))):
         got = pg.execute(f"SELECT count(*) AS n FROM {target}").fetchone()["n"]
         r.check("Row counts", target, got == n, f"expected {n}, got {got}")

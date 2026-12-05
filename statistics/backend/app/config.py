@@ -32,5 +32,7 @@ JWT_PUBLIC_KEY = Path(os.environ.get("JWT_PUBLIC_KEY_PATH", ROOT / "deploy" / "k
 JWT_ISSUER = "bcs-auth"
 JWT_AUDIENCE = "bcs"
 
-# Who may see statistics (decision 0001). Doctors are still an open decision.
-ALLOWED_ROLES = {"SUPER_ADMIN", "ADMIN", "AUDITOR"}
+# Who may see statistics (decisions 0001 and 0003). Admin roles come from admin accounts,
+# DOCTOR from staff accounts; a doctor sees their clinic's province only.
+ADMIN_ROLES = {"SUPER_ADMIN", "ADMIN", "AUDITOR"}
+STAFF_ROLES = {"DOCTOR"}

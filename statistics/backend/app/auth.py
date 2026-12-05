@@ -19,6 +19,7 @@ class Viewer:
     id: str
     username: str
     role: str
+    account_type: str  # 'ADMIN' or 'STAFF' (audit actor type)
     province_id: Optional[str]  # set for an admin limited to a province (or to an area in it)
     area_id: Optional[str]      # set for an admin limited to one territory or city
     ip: Optional[str]
@@ -40,14 +41,22 @@ def current_viewer(request: Request) -> Viewer:
         raise ApiError(401, "AUTHENTICATION_ERROR", "Session expirée — veuillez vous reconnecter")
     except jwt.InvalidTokenError:
         raise ApiError(401, "AUTHENTICATION_ERROR", "Token invalide")
-    if claims.get("typ") != "admin" or claims.get("role") not in config.ALLOWED_ROLES:
-        raise ApiError(403, "AUTHORIZATION_ERROR", "Les statistiques sont réservées aux administrateurs et auditeurs")
-    # Only ADMIN accounts carry a geographic scope; the token holds it (valid 15 minutes).
-    scoped = claims["role"] == "ADMIN"
+    typ, role = claims.get("typ"), claims.get("role")
+    if not ((typ == "admin" and role in config.ADMIN_ROLES) or (typ == "staff" and role in config.STAFF_ROLES)):
+        raise ApiError(403, "AUTHORIZATION_ERROR",
+                       "Les statistiques sont réservées aux administrateurs, auditeurs et médecins")
+    if typ == "staff" and not claims.get("province_id"):
+        raise ApiError(403, "AUTHORIZATION_ERROR", "Aucune affectation active — contactez votre administrateur")
+    # The zone comes from the token (valid 15 minutes): an ADMIN's own scope, or a doctor's
+    # clinic province. Super admins and auditors see the whole country.
+    province, area = None, None
+    if role == "ADMIN":
+        province, area = claims.get("province_id"), claims.get("area_id")
+    elif typ == "staff":
+        province = claims.get("province_id")
     return Viewer(
-        id=claims["sub"], username=claims.get("username", ""), role=claims["role"],
-        province_id=claims.get("province_id") if scoped else None,
-        area_id=claims.get("area_id") if scoped else None,
+        id=claims["sub"], username=claims.get("username", ""), role=role, account_type=typ.upper(),
+        province_id=province, area_id=area,
         ip=request.client.host if request.client else None,
         user_agent=request.headers.get("user-agent"),
     )

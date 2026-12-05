@@ -9,7 +9,7 @@ Its own login is gone: users sign in through the central login service.
 | Part | Where |
 | --- | --- |
 | Service | `statistics/backend/app/` (`stats.py` holds the queries) |
-| Tests | `statistics/backend/tests/` (20 tests) |
+| Tests | `statistics/backend/tests/` (25 tests) |
 | Old → new comparison | `tests/contract/stats_parity.py` → `docs/phase5-stats-parity.md` |
 | Legacy Node service | `statistics/backend-node-legacy/` (kept for the comparison; remove in Phase 6) |
 
@@ -23,10 +23,10 @@ The frontend (`npx vite --port 5174`) proxies `/api/auth` to 3003 and `/api` to 
 
 ## Who can see statistics
 
-Super admins, admins and auditors. An admin limited to a province, territory or city sees
-only that zone: other filters are refused (403) and the province list and map show only
-their zone. Clinic staff are refused; whether doctors should see statistics is still an
-open decision (decision 0001), so they are refused for now.
+Super admins, admins, auditors and doctors (decision 0003). An admin limited to a
+province, territory or city sees only that zone; a doctor sees their clinic's province.
+Other filters are refused (403) and the province list and map show only that zone.
+Nurses, maids and civil registrars are refused.
 
 ## Figures
 
@@ -40,7 +40,9 @@ open decision (decision 0001), so they are refused for now.
 - **Age pyramid:** parents' ages come from their birth year (the views hold no full birth
   date) and may be one year off. People with no birth date or a sex other than M/F are
   left out; before, parents with no birth date were counted as aged 0.
-- **Map** returns `population` per province, plus `parents_count` and `children_count`.
+- **Map** (decision 0003): territories coloured by registered population, keyed by OCHA
+  p-code (`GET /api/stats/map/territories`), with province outlines. `GET /api/stats/map`
+  (per province) is kept for compatibility.
 - **CSV export:** one row per territory and city (Hommes, Femmes, Enfants, Population),
   UTF-8 so accents open correctly in Excel. Every export is recorded in the audit log.
 
@@ -55,11 +57,8 @@ open decision (decision 0001), so they are refused for now.
 
 ## Known gaps
 
-- **The map stays empty:** `rdc_provinces.geojson` was never in the repository. A copy was
-  saved from the rejected AI Studio branch (`_backups/feature-branch-salvage-2026-12-05/`),
-  but its source and licence are unknown, so it was not added.
-- The TypeScript build of the Statistics frontend already had 8 type errors before this
-  phase (unused imports, react-leaflet typings). The dev server runs; `npm run build` fails.
+- Parents with only a province in their address count in the KPIs but not on the
+  territory map; neither do cities without their own OCHA outline.
 - In the age pyramid, the men's bar is drawn in the women's colour (existing chart code).
 - Statistics is read through views, so a scoped admin's zone is taken from their token,
   valid for 15 minutes after a change.
