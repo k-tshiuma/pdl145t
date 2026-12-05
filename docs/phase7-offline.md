@@ -76,9 +76,24 @@ Run the browser test with the production build: `npm run build` then
 `npx vite preview --port 4173` in `births/frontend`, with the login service and Births API
 running.
 
+## Confirming maids' drafts
+
+Doctors and nurses open **Brouillons à confirmer** from the dashboard (with the number
+waiting). Each draft shows the child, parents, birth details, who registered it and when,
+the clinical and vaccine data, and any duplicate-parent flag from the sync. They can:
+
+- **Confirm**: issues the system ID (clinic's province) and the certificate, which can be
+  downloaded at once; recorded as `DRAFT_CONFIRMED` in the audit log.
+- **Reject** with a reason (at least 5 characters): the birth becomes `CANCELLED` with the
+  reason; recorded as `DRAFT_REJECTED`.
+
+Only drafts of their own clinic are listed; another clinic gets 404, a maid 403, and a
+draft already handled 409. API: `GET /api/births/drafts`, `POST /api/births/:id/draft/confirm`,
+`POST /api/births/:id/draft/reject`. Tests: `tests/e2e/drafts_confirm.py` (17/17) and
+`tests/e2e/drafts_ui.mjs` (10/10 in a browser).
+
 ## Known gaps
 
-- Drafts saved by maids have no screen yet for a doctor or nurse to confirm them.
 - Possible duplicate parents are flagged in the sync receipt and the audit log, but there
   is no review screen in the Administration app yet.
 - The old `POST /api/births/draft` and `/:id/confirm` endpoints remain for compatibility;
