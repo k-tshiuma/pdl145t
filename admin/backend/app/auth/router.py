@@ -18,6 +18,12 @@ class LoginBody(BaseModel):
     password: str = Field(min_length=1, max_length=256)
 
 
+class ChangePasswordBody(BaseModel):
+    username: str = Field(min_length=1, max_length=150)
+    currentPassword: str = Field(min_length=1, max_length=256)
+    newPassword: str = Field(min_length=1, max_length=256)
+
+
 def _client(request):
     return {"ip": request.client.host if request.client else None,
             "user_agent": request.headers.get("user-agent")}
@@ -36,6 +42,19 @@ def _set_refresh_cookie(response, raw, expires_at):
 def login(request: Request, response: Response, body: LoginBody):
     with engine.connect() as conn:
         account, access, raw, expires_at = service.login(conn, body.username, body.password, **_client(request))
+    if access is None:
+        # First login with a one-time password: no session until the password is changed.
+        return {"success": True, "data": {"passwordChangeRequired": True, "user": account.public()}}
+    _set_refresh_cookie(response, raw, expires_at)
+    return {"success": True, "data": {"accessToken": access, "user": account.public()}}
+
+
+@router.post("/change-password")
+@limiter.limit(config.LOGIN_RATE_LIMIT)
+def change_password(request: Request, response: Response, body: ChangePasswordBody):
+    with engine.connect() as conn:
+        account, access, raw, expires_at = service.change_password(
+            conn, body.username, body.currentPassword, body.newPassword, **_client(request))
     _set_refresh_cookie(response, raw, expires_at)
     return {"success": True, "data": {"accessToken": access, "user": account.public()}}
 

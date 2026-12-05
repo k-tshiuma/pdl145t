@@ -20,3 +20,6 @@ __pycache__/
 
 # Token signing keys
 deploy/keys/
+
+# Build output of the admin UI
+admin/frontend/dist/

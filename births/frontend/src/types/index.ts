@@ -60,7 +60,9 @@ export interface AuthUser {
 }
 
 export interface LoginResponse {
-  accessToken: string;
+  /** Absent when passwordChangeRequired is true (first login with a one-time password). */
+  accessToken?: string;
+  passwordChangeRequired?: boolean;
   user: AuthUser;
 }
 
