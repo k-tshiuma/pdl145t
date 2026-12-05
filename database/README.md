@@ -45,6 +45,11 @@ database/.venv/Scripts/python database/etl/verify.py --test-password 'Test1234!'
 - `verify.py` writes a report to `etl/reports/` and exits non-zero if any check fails.
   `--test-password` is for test data only.
 
+## Backups, restore checks and health
+
+See `docs/phase6-operations.md` (`database/ops/backup.py`, `restore_check.py`,
+`healthcheck.py`).
+
 ## Rollback
 
 Nothing in this folder modifies the SQLite database, so the running Births app is

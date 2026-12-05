@@ -40,6 +40,10 @@ export class PgCertificateRepository implements ICertificateRepository {
     return (await this.findById(id))!;
   }
 
+  async updateQrCodeData(id: string, qrCodeData: string): Promise<void> {
+    await this.db('birth_certificates').where({ id }).update({ qr_code_data: qrCodeData, updated_at: new Date().toISOString() });
+  }
+
   async updateStatus(id: string, status: CertificateStatus): Promise<BirthCertificate> {
     await this.db('birth_certificates').where({ id }).update({ status, updated_at: new Date().toISOString() });
     return (await this.findById(id))!;

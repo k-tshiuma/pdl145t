@@ -23,3 +23,9 @@ deploy/keys/
 
 # Build output of the admin UI
 admin/frontend/dist/
+
+# Frontend build output (served by the reverse proxy; build with npm run build)
+births/frontend/dist/
+
+# Local TLS certificates for the reverse proxy
+deploy/proxy/certs/

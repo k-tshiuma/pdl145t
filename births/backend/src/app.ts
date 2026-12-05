@@ -40,6 +40,10 @@ import { createDashboardRoutes } from './routes/dashboard.routes';
  */
 export function createApp() {
   const app = express();
+
+  // Behind the reverse proxy: take the client IP from X-Forwarded-For when the request
+  // comes from this machine, so rate limits and audit logs see real clients.
+  app.set('trust proxy', 'loopback');
   const db = getDatabase();
 
   // ── Repositories ──────────────────────────────────────────────────────────
@@ -119,8 +123,8 @@ export function createApp() {
 // ── Point d'entrée ────────────────────────────────────────────────────────────
 const app = createApp();
 
-app.listen(config.port, () => {
-  logger.info(`🚀 PDL-145T Backend démarré sur le port ${config.port}`);
+app.listen(config.port, config.host, () => {
+  logger.info(`🚀 PDL-145T Backend démarré sur ${config.host}:${config.port}`);
   logger.info(`📊 Environnement : ${config.nodeEnv}`);
   logger.info(`🗄️  Base de données : PostgreSQL (${new URL(config.db.url).host})`);
   logger.info(`🌐 CORS autorisé : ${config.cors.allowedOrigins.join(', ')}`);

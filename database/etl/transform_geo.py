@@ -12,7 +12,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_DB = ROOT / "births" / "backend" / "data" / "pdl145t.db"
+# Retired in Phase 6; the read-only archive is the default source.
+DEFAULT_DB = ROOT.parent / "_backups" / "pdl145t-2026-12-05" / "pdl145t.db"
 OUT_DIR = Path(__file__).resolve().parent / "reference"
 
 # The seeded `provinces` table has the names of two pairs of provinces swapped
