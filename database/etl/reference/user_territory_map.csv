@@ -1,0 +1,6 @@
+user_id,username,old_territory_id,territory_id,province_id
+8c30a007-9246-410b-91d7-7d4a305156bd,admin.national.test,,,
+0e4cc35e-9c5d-418b-9d0f-2319f18b8572,agent.test,0f637e0e-2373-4689-8c41-2686573ac35c,ks01c1,e731b573-d493-4329-98cd-e8ca4b1a9db8
+0feda475-da71-4e92-9b60-635f08ec86e4,auditeur.test,,,
+df04d41e-286f-439e-8439-14054f21b743,sage.femme.test,0f637e0e-2373-4689-8c41-2686573ac35c,ks01c1,e731b573-d493-4329-98cd-e8ca4b1a9db8
+6cb9c3e1-a456-4459-a40d-7c974ae91bf2,superviseur.test,0f637e0e-2373-4689-8c41-2686573ac35c,ks01c1,e731b573-d493-4329-98cd-e8ca4b1a9db8
