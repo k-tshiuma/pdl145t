@@ -92,6 +92,14 @@ export interface SyncResult {
 
 class Rejected extends Error {}
 
+interface ReviewFlag {
+  kind: 'NIN_LINK' | 'POSSIBLE_DUPLICATE';
+  role: 'father' | 'mother';
+  parent_id: string;
+  candidate_id?: string;
+  entered?: Record<string, unknown>;
+}
+
 const capitalize = (s?: string | null) =>
   s ? s.trim().split(/\s+/).map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ') : s;
 
@@ -173,8 +181,9 @@ export class SyncService {
 
   private async insertRegistration(trx: Knex.Transaction, r: Registration, user: JWTPayload, ip?: string | null) {
     const warnings: Record<string, unknown>[] = [];
-    const fatherId = r.father_unknown ? null : await this.resolveParent(trx, r.father, 'father', user, warnings);
-    const motherId = r.mother_unknown ? null : await this.resolveParent(trx, r.mother, 'mother', user, warnings);
+    const flags: ReviewFlag[] = [];
+    const fatherId = r.father_unknown ? null : await this.resolveParent(trx, r.father, 'father', user, warnings, flags);
+    const motherId = r.mother_unknown ? null : await this.resolveParent(trx, r.mother, 'mother', user, warnings, flags);
     const clinicId = user.healthCenterId!;
     const now = new Date().toISOString();
 
@@ -231,6 +240,12 @@ export class SyncService {
       created_at: now,
       updated_at: now,
     });
+    // Questions for a doctor or nurse of this clinic (Doublons possibles screen).
+    for (const f of flags) {
+      await trx('family.parent_review_flags').insert({
+        ...f, entered: f.entered ? JSON.stringify(f.entered) : null, birth_id: r.client_id, clinic_id: clinicId,
+      });
+    }
     await this.insertCare(trx, r, user.userId, clinicId, now);
 
     let certificateId: string | null = null;
@@ -266,7 +281,7 @@ export class SyncService {
   /** Existing parent, retried new parent, parent with a known national ID, or a new record. */
   private async resolveParent(
     trx: Knex.Transaction, ref: Registration['father'], role: 'father' | 'mother',
-    user: JWTPayload, warnings: Record<string, unknown>[],
+    user: JWTPayload, warnings: Record<string, unknown>[], flags: ReviewFlag[],
   ): Promise<string | null> {
     if (!ref) return null;
     if ('id' in ref) {
@@ -282,6 +297,7 @@ export class SyncService {
       const byNin = await trx('family.parents').where({ nin: data.nin }).first('id');
       if (byNin) {
         warnings.push({ type: 'parent_linked_by_nin', role, parent_id: byNin.id });
+        flags.push({ kind: 'NIN_LINK', role, parent_id: byNin.id, entered: data });
         return byNin.id;
       }
     }
@@ -290,7 +306,12 @@ export class SyncService {
         .whereRaw('lower(last_name) = lower(?) AND lower(first_names) = lower(?)', [data.last_name, data.first_names])
         .where({ birth_date: data.birth_date })
         .pluck('id');
-      if (similar.length) warnings.push({ type: 'possible_duplicate_parent', role, candidates: similar });
+      if (similar.length) {
+        warnings.push({ type: 'possible_duplicate_parent', role, candidates: similar });
+        for (const candidate of similar) {
+          flags.push({ kind: 'POSSIBLE_DUPLICATE', role, parent_id: ref.client_id, candidate_id: candidate });
+        }
+      }
     }
     const now = new Date().toISOString();
     await trx('family.parents').insert({

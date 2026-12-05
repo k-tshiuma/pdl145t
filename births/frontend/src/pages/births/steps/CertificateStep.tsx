@@ -103,7 +103,7 @@ export function CertificateStep() {
       {flagged && (
         <div className="bg-golden-yellow/20 border border-golden-yellow rounded-lg p-4 text-left text-body-sm">
           Un parent a été relié à une fiche existante (même numéro d'identité) ou signalé comme doublon
-          possible. L'administration le vérifiera.
+          possible. Un médecin ou un infirmier du centre le vérifiera dans « Doublons possibles ».
         </div>
       )}
 

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../stores/auth.store';
 import { Button } from '../../components/ui/Button';
-import { Baby, Users, FileText, BarChart3, Plus, ClipboardCheck } from 'lucide-react';
+import { Baby, Users, FileText, BarChart3, Plus, ClipboardCheck, UserCheck } from 'lucide-react';
 import api from '../../services/api';
 
 /**
@@ -42,9 +42,11 @@ export function DashboardPage() {
   // Doctors and nurses confirm the drafts that maids register (decision 0001).
   const canConfirm = user?.roleName === 'DOCTOR' || user?.roleName === 'NURSE';
   const [draftCount, setDraftCount] = useState<number | null>(null);
+  const [reviewCount, setReviewCount] = useState<number | null>(null);
   useEffect(() => {
     if (!canConfirm) return;
     api.get('/births/drafts').then((r) => setDraftCount(r.data.data.length)).catch(() => setDraftCount(null));
+    api.get('/parents/reviews').then((r) => setReviewCount(r.data.data.length)).catch(() => setReviewCount(null));
   }, [canConfirm]);
 
   return (
@@ -81,6 +83,18 @@ export function DashboardPage() {
             >
               <ClipboardCheck className="w-5 h-5" />
               Brouillons à confirmer{draftCount !== null ? ` (${draftCount})` : ''}
+            </Button>
+          )}
+          {canConfirm && (
+            <Button
+              variant="secondary"
+              fullWidth
+              onClick={() => navigate('/parents/reviews')}
+              className="gap-2 mt-3"
+              data-testid="reviews-link"
+            >
+              <UserCheck className="w-5 h-5" />
+              Doublons possibles{reviewCount !== null ? ` (${reviewCount})` : ''}
             </Button>
           )}
         </div>

@@ -9,6 +9,9 @@ export function createParentRoutes(controller: ParentsController): Router {
   router.use(authMiddleware, requireClinicStaff);
 
   router.get('/', requirePermission('parents', 'read'), controller.search);
+  // Before '/:id'. Doctors and nurses review possible duplicates (not maids).
+  router.get('/reviews', requirePermission('births', 'confirm'), controller.listReviews);
+  router.post('/reviews/:id/resolve', requirePermission('births', 'confirm'), controller.resolveReview);
   router.post('/check-duplicate', requirePermission('parents', 'read'), controller.checkDuplicate);
   router.get('/:id', requirePermission('parents', 'read'), controller.getById);
   router.post('/', requirePermission('parents', 'create'), controller.create);

@@ -7,6 +7,7 @@ import { BirthWorkflowPage } from './pages/births/BirthWorkflowPage';
 import { ToolsPage } from './pages/ToolsPage';
 import { SyncPage } from './pages/sync/SyncPage';
 import { DraftsPage } from './pages/births/DraftsPage';
+import { ParentReviewPage } from './pages/parents/ParentReviewPage';
 import { UnlockScreen } from './pages/login/UnlockScreen';
 import { useOfflineStore } from './offline/sync';
 
@@ -46,6 +47,7 @@ export function App() {
           <Route path="/births/new" element={<BirthWorkflowPage />} />
           <Route path="/sync" element={<SyncPage />} />
           <Route path="/births/drafts" element={<DraftsPage />} />
+          <Route path="/parents/reviews" element={<ParentReviewPage />} />
         </Route>
 
         {/* Fallback */}
