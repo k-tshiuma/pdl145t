@@ -11,6 +11,10 @@ export function createBirthRoutes(controller: BirthsController): Router {
   router.post('/sync', requirePermission('births', 'draft'), controller.sync);
   router.post('/draft', requirePermission('births', 'draft'), controller.createDraft);
   router.get('/', requirePermission('births', 'read'), controller.list);
+  // Before '/:id', so "drafts" is not read as an id. Doctors and nurses only.
+  router.get('/drafts', requirePermission('births', 'confirm'), controller.listDrafts);
+  router.post('/:id/draft/confirm', requirePermission('births', 'confirm'), controller.confirmDraft);
+  router.post('/:id/draft/reject', requirePermission('births', 'confirm'), controller.rejectDraft);
   router.get('/:id', requirePermission('births', 'read'), controller.getById);
   router.put('/:id/draft', requirePermission('births', 'draft'), controller.updateDraft);
   router.post('/:id/confirm', requirePermission('births', 'confirm'), controller.confirm);

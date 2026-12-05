@@ -5,6 +5,7 @@ import { ICertificateRepository } from '../repositories/interfaces/ICertificateR
 import { NotFoundError } from '../utils/errors';
 import { assertOwnClinic } from '../middleware/rbac.middleware';
 import { SyncService } from '../services/sync.service';
+import { DraftService } from '../services/draft.service';
 import { z } from 'zod';
 import fs from 'fs';
 import path from 'path';
@@ -41,7 +42,36 @@ export class BirthsController {
     private readonly pdfService: PDFService,
     private readonly certRepo: ICertificateRepository,
     private readonly syncService: SyncService,
+    private readonly draftService: DraftService,
   ) {}
+
+  /** GET /api/births/drafts — maids' drafts waiting for a doctor or nurse of this clinic. */
+  listDrafts = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      res.json({ success: true, data: await this.draftService.list(req.user!.healthCenterId!) });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  /** POST /api/births/:id/draft/confirm — issues the system ID and the certificate. */
+  confirmDraft = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      res.json({ success: true, data: await this.draftService.confirm(req.params.id, req.user!) });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  /** POST /api/births/:id/draft/reject — { reason } */
+  rejectDraft = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { reason } = z.object({ reason: z.string().max(500) }).parse(req.body);
+      res.json({ success: true, data: await this.draftService.reject(req.params.id, reason, req.user!) });
+    } catch (err) {
+      next(err);
+    }
+  };
 
   /**
    * POST /api/births/sync — completed registrations from the device (online at once, or

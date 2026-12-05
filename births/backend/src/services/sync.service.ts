@@ -101,6 +101,17 @@ function offsetMinutes(iso: string): number {
   return m ? (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3])) : 0;
 }
 
+/** Next PDL-<province>-<year>-<seq> for the clinic's province, serialised per prefix. */
+export async function nextSystemId(trx: Knex.Transaction, clinicId: string): Promise<string> {
+  const geo = await trx('clinics.v_clinics as c').join('clinics.v_geo as g', 'g.area_id', 'c.area_id')
+    .where('c.id', clinicId).first('g.province_code');
+  const prefix = `PDL-${String(geo?.province_code ?? 'XXX').toUpperCase().slice(0, 3)}-${new Date().getFullYear()}-`;
+  await trx.raw('SELECT pg_advisory_xact_lock(hashtext(?))', [`system_id:${prefix}`]);
+  const last = await trx('family.children').where('system_id', 'like', `${prefix}%`).max('system_id as max').first();
+  const seq = last?.max ? parseInt(String(last.max).split('-').pop()!, 10) + 1 : 1;
+  return `${prefix}${String(seq).padStart(6, '0')}`;
+}
+
 export class SyncService {
   constructor(private readonly db: Knex, private readonly pdfService: PDFService) {}
 
@@ -180,7 +191,7 @@ export class SyncService {
 
     // Decision 0001: only doctors and nurses validate; a maid's registration stays a draft.
     const validates = user.roleName === 'DOCTOR' || user.roleName === 'NURSE';
-    const systemId = validates ? await this.nextSystemId(trx, clinicId) : null;
+    const systemId = validates ? await nextSystemId(trx, clinicId) : null;
     const childId = uuidv4();
     await trx('family.children').insert({
       id: childId,
@@ -295,17 +306,6 @@ export class SyncService {
       updated_at: now,
     });
     return ref.client_id;
-  }
-
-  /** Next PDL-<province>-<year>-<seq> for the clinic's province, serialised per prefix. */
-  private async nextSystemId(trx: Knex.Transaction, clinicId: string): Promise<string> {
-    const geo = await trx('clinics.v_clinics as c').join('clinics.v_geo as g', 'g.area_id', 'c.area_id')
-      .where('c.id', clinicId).first('g.province_code');
-    const prefix = `PDL-${String(geo?.province_code ?? 'XXX').toUpperCase().slice(0, 3)}-${new Date().getFullYear()}-`;
-    await trx.raw('SELECT pg_advisory_xact_lock(hashtext(?))', [`system_id:${prefix}`]);
-    const last = await trx('family.children').where('system_id', 'like', `${prefix}%`).max('system_id as max').first();
-    const seq = last?.max ? parseInt(String(last.max).split('-').pop()!, 10) + 1 : 1;
-    return `${prefix}${String(seq).padStart(6, '0')}`;
   }
 
   private async insertCare(trx: Knex.Transaction, r: Registration, userId: string, clinicId: string, now: string) {

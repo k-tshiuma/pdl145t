@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../stores/auth.store';
 import { Button } from '../../components/ui/Button';
-import { Baby, Users, FileText, BarChart3, Plus } from 'lucide-react';
+import { Baby, Users, FileText, BarChart3, Plus, ClipboardCheck } from 'lucide-react';
 import api from '../../services/api';
 
 /**
@@ -39,6 +39,14 @@ export function DashboardPage() {
 
   const formatStat = (val: number | null) => val !== null ? val.toString() : '—';
 
+  // Doctors and nurses confirm the drafts that maids register (decision 0001).
+  const canConfirm = user?.roleName === 'DOCTOR' || user?.roleName === 'NURSE';
+  const [draftCount, setDraftCount] = useState<number | null>(null);
+  useEffect(() => {
+    if (!canConfirm) return;
+    api.get('/births/drafts').then((r) => setDraftCount(r.data.data.length)).catch(() => setDraftCount(null));
+  }, [canConfirm]);
+
   return (
     <div className="p-4 md:p-6 space-y-6 max-w-5xl mx-auto w-full">
       {/* Header */}
@@ -63,6 +71,18 @@ export function DashboardPage() {
             <Plus className="w-6 h-6" />
             Nouvel enregistrement de naissance
           </Button>
+          {canConfirm && (
+            <Button
+              variant="secondary"
+              fullWidth
+              onClick={() => navigate('/births/drafts')}
+              className="gap-2 mt-3"
+              data-testid="drafts-link"
+            >
+              <ClipboardCheck className="w-5 h-5" />
+              Brouillons à confirmer{draftCount !== null ? ` (${draftCount})` : ''}
+            </Button>
+          )}
         </div>
       )}
 
