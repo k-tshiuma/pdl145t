@@ -3,3 +3,12 @@
 *.log
 *.db-shm
 *.db-wal
+
+# Phase 0 - keep data and secrets out of git
+*.db
+*.sqlite
+.env
+.env.*
+!.env.example
+births/backend/data/certificates/
+births/backend/logs/
