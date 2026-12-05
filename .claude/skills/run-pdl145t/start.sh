@@ -8,20 +8,21 @@ LOG_DIR=${LOG_DIR:-$ROOT/.run-logs}
 mkdir -p "$LOG_DIR"
 cd "$ROOT"
 
-for d in births/backend births/frontend statistics/backend statistics/frontend admin/frontend; do
+for d in births/backend births/frontend statistics/frontend admin/frontend; do
   [ -d "$d/node_modules" ] || { echo "installing $d ..."; (cd "$d" && npm install --no-audit --no-fund >"$LOG_DIR/install-${d//\//-}.log" 2>&1) || { echo "npm install failed in $d"; exit 1; }; }
 done
 
 # PostgreSQL (needs Docker Desktop running) and the central login service.
 docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d >"$LOG_DIR/postgres.log" 2>&1   || { echo "could not start PostgreSQL — is Docker Desktop running? see $LOG_DIR/postgres.log"; exit 1; }
-[ -x admin/backend/.venv/Scripts/uvicorn ] || { echo "admin/backend/.venv missing — see database/README.md"; exit 1; }
+for v in admin/backend statistics/backend; do
+  [ -x $v/.venv/Scripts/uvicorn ] || { echo "$v/.venv missing — see docs/phase5-statistics.md"; exit 1; }
+done
 (cd admin/backend       && nohup .venv/Scripts/uvicorn app.main:app --port 3003 >"$LOG_DIR/auth.log" 2>&1 &)
 (cd births/backend      && nohup npm run dev                                   >"$LOG_DIR/births-backend.log"  2>&1 &)
 (cd births/frontend     && nohup npx vite --port 5173 --strictPort             >"$LOG_DIR/births-frontend.log" 2>&1 &)
 (cd admin/frontend      && nohup npx vite --port 5175 --strictPort             >"$LOG_DIR/admin-frontend.log"  2>&1 &)
-(cd statistics/backend  && PORT=3002 nohup npm start                           >"$LOG_DIR/stats-backend.log"   2>&1 &)
-(cd statistics/frontend && VITE_API_URL=http://localhost:3002/api \
-                           nohup npx vite --port 5174 --strictPort             >"$LOG_DIR/stats-frontend.log"  2>&1 &)
+(cd statistics/backend  && nohup .venv/Scripts/uvicorn app.main:app --port 3002 >"$LOG_DIR/stats-backend.log" 2>&1 &)
+(cd statistics/frontend && nohup npx vite --port 5174 --strictPort             >"$LOG_DIR/stats-frontend.log"  2>&1 &)
 
 for i in $(seq 1 60); do
   up=0
