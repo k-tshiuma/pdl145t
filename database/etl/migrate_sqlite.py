@@ -229,6 +229,10 @@ def migrate(src, pg):
     by_name = {p["name"]: p["id"] for p in provinces}
     for c in read_csv("cities.csv"):
         insert(cur, "clinics.areas", {"id": c["id"], "name": c["name"], "kind": "CITY", "province_id": by_name[c["province_name"]]})
+    # OCHA p-codes for the territory map (built by build_territory_map.py; decision 0003).
+    if (REF / "area_pcodes.csv").exists():
+        for row in read_csv("area_pcodes.csv"):
+            cur.execute("UPDATE clinics.areas SET pcode = %s WHERE id = %s", (row["pcode"], row["area_id"]))
     counts["clinics.provinces"] = len(provinces)
     counts["clinics.areas"] = cur.execute("SELECT count(*) FROM clinics.areas").fetchone()[0]
 

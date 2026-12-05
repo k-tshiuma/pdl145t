@@ -1,83 +1,113 @@
-import React, { useEffect, useState } from 'react';
-import { MapContainer, TileLayer, GeoJSON, useMap } from 'react-leaflet';
+import { useEffect, useMemo, useState } from 'react';
+import { MapContainer, TileLayer, GeoJSON } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 
-export default function MapRDC({ data, selectedProvince }: { data: any[], selectedProvince: string }) {
-  const [geoJson, setGeoJson] = useState<any>(null);
+/** Registered population per territory, from /api/stats/map/territories. */
+export interface TerritoryStat {
+  area_id: string;
+  pcode: string;
+  name: string;
+  kind: 'TERRITORY' | 'CITY';
+  province_id: string;
+  province_name: string;
+  parents_count: number;
+  children_count: number;
+  population: number;
+}
+
+// Sequential blues, light → dark; grey means no registration yet.
+const CLASSES = ['#DBEAFE', '#93C5FD', '#3B82F6', '#0B3056'];
+const NO_DATA = '#E2E8F0';
+const SELECTED = '#D97706';
+
+/** Colour classes relative to the busiest territory, so small pilot numbers still show contrast. */
+function classOf(population: number, max: number) {
+  if (!population || !max) return -1;
+  const ratio = population / max;
+  return ratio > 0.75 ? 3 : ratio > 0.4 ? 2 : ratio > 0.15 ? 1 : 0;
+}
+
+export default function MapRDC({ data, selectedProvince, selectedTerritory, onSelectTerritory }: {
+  data: TerritoryStat[];
+  selectedProvince: string;
+  selectedTerritory: string;
+  onSelectTerritory?: (provinceId: string, areaId: string) => void;
+}) {
+  const [territories, setTerritories] = useState<any>(null);
+  const [outlines, setOutlines] = useState<any>(null);
+  const [missing, setMissing] = useState(false);
 
   useEffect(() => {
-    // Dans un environnement de production hors-ligne, ce fichier sera mis en cache par le Service Worker.
-    // Vous devez placer le fichier "rdc_provinces.geojson" dans le dossier "public".
-    fetch('/rdc_provinces.geojson')
-      .then(res => res.json())
-      .then(data => setGeoJson(data))
-      .catch(err => console.error("GeoJSON non trouvé. Veuillez ajouter rdc_provinces.geojson dans public/", err));
+    // Built from OCHA COD-AB by database/etl/build_territory_map.py.
+    Promise.all([fetch('/rdc_territories.geojson'), fetch('/rdc_provinces_outline.geojson')])
+      .then(([t, p]) => Promise.all([t.json(), p.json()]))
+      .then(([t, p]) => { setTerritories(t); setOutlines(p); })
+      .catch(() => setMissing(true));
   }, []);
 
-  const getProvinceStat = (provinceName: string) => {
-    return data.find(p => p.province_name?.toLowerCase() === provinceName?.toLowerCase());
-  };
+  const byPcode = useMemo(() => new Map(data.map((d) => [d.pcode, d])), [data]);
+  const max = useMemo(() => Math.max(0, ...data.map((d) => d.population)), [data]);
 
   const style = (feature: any) => {
-    const provinceName = feature.properties.name;
-    const stat = getProvinceStat(provinceName);
-    
-    // Si la province est sélectionnée, on la met en surbrillance (Or PDL-145T)
-    const isSelected = selectedProvince && stat?.id === selectedProvince;
-
-    // Registered population (parents + children) per province
-    const population = stat ? stat.population : 0;
-    const fillColor = isSelected ? '#D97706' :
-                      population > 50 ? '#0B3056' :
-                      population > 10 ? '#3B82F6' :
-                      population > 0  ? '#93C5FD' : '#E2E8F0';
-
+    const stat = byPcode.get(feature.properties.pcode);
+    const inFocus = !selectedProvince || stat?.province_id === selectedProvince;
+    const isSelected = !!selectedTerritory && stat?.area_id === selectedTerritory;
+    const cls = classOf(stat?.population ?? 0, max);
     return {
-      fillColor,
-      weight: 1,
-      opacity: 1,
-      color: 'white',
-      fillOpacity: isSelected ? 0.9 : 0.7
+      fillColor: isSelected ? SELECTED : cls < 0 ? NO_DATA : CLASSES[cls],
+      fillOpacity: isSelected ? 0.9 : inFocus ? 0.75 : 0.25,
+      color: '#FFFFFF',
+      weight: isSelected ? 2 : 0.6,
     };
   };
 
   const onEachFeature = (feature: any, layer: any) => {
-    const provinceName = feature.properties.name;
-    const stat = getProvinceStat(provinceName);
-    
+    const p = feature.properties;
+    const stat = byPcode.get(p.pcode);
     layer.bindTooltip(`
       <div class="text-sm">
-        <strong class="text-pdl-primary">${provinceName}</strong><br/>
-        Population enregistrée: ${stat ? stat.population : 'Données non dispo'}
-      </div>
-    `, { sticky: true });
+        <strong class="text-pdl-primary">${p.name}</strong> <span class="text-pdl-text-muted">${p.province}</span><br/>
+        ${stat
+          ? `Population enregistrée : <strong>${stat.population}</strong><br/>Parents : ${stat.parents_count} · Enfants : ${stat.children_count}`
+          : 'Hors de votre zone ou non relié'}
+      </div>`, { sticky: true });
+    if (stat && onSelectTerritory) {
+      layer.on('click', () => onSelectTerritory(stat.province_id, stat.area_id));
+    }
   };
 
-  // Coordonnées centrales de la RDC
+  // GeoJSON layers do not restyle on prop changes; a new key redraws them.
+  const layerKey = `${selectedProvince}|${selectedTerritory}|${max}|${data.length}`;
   const center: [number, number] = [-4.0383, 21.7587];
-  const zoom = 5;
 
   return (
     <div className="w-full h-full relative z-0">
-      <MapContainer center={center} zoom={zoom} style={{ height: '100%', width: '100%', borderRadius: '0.5rem' }}>
+      <MapContainer center={center} zoom={5} style={{ height: '100%', width: '100%', borderRadius: '0.5rem' }}>
         <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a>'
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> · Limites : <a href="https://data.humdata.org/dataset/cod-ab-cod">OCHA COD-AB</a> (CC BY-IGO)'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
-        {geoJson && (
-          <GeoJSON 
-            data={geoJson} 
-            style={style} 
-            onEachFeature={onEachFeature} 
-          />
-        )}
+        {territories && <GeoJSON key={layerKey} data={territories} style={style} onEachFeature={onEachFeature} />}
+        {outlines && <GeoJSON key="provinces" data={outlines} interactive={false}
+                              style={() => ({ fill: false, color: '#0B3056', weight: 1.4, opacity: 0.8 })} />}
       </MapContainer>
-      
-      {!geoJson && (
+
+      {territories && (
+        <div className="absolute bottom-3 left-3 z-[1000] bg-white/95 rounded shadow-sm border border-pdl-border p-2 text-xs">
+          <p className="font-semibold mb-1">Population enregistrée par territoire</p>
+          <div className="flex items-center gap-1">
+            <span className="inline-block w-4 h-3" style={{ background: NO_DATA }} /> 0
+            {CLASSES.map((c) => <span key={c} className="inline-block w-4 h-3" style={{ background: c }} />)}
+            <span>{max}</span>
+          </div>
+        </div>
+      )}
+
+      {missing && (
         <div className="absolute inset-0 flex items-center justify-center bg-gray-50 bg-opacity-80 z-[1000] rounded-lg">
           <div className="text-center p-4 border border-pdl-border bg-white rounded shadow-sm">
-            <p className="text-pdl-danger font-semibold mb-2">Fichier GeoJSON manquant</p>
-            <p className="text-xs text-pdl-text-muted">Placez `rdc_provinces.geojson` dans le dossier `public/`</p>
+            <p className="text-pdl-danger font-semibold mb-2">Carte des territoires indisponible</p>
+            <p className="text-xs text-pdl-text-muted">Générez-la avec database/etl/build_territory_map.py</p>
           </div>
         </div>
       )}
