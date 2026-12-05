@@ -12,3 +12,8 @@
 !.env.example
 births/backend/data/certificates/
 births/backend/logs/
+
+# Python
+.venv/
+__pycache__/
+*.pyc

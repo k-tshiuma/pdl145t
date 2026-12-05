@@ -1,4 +1,4 @@
 clinic_id,clinic_name,old_territory_id,territory_id,territory_label,status
-2a824e77-fe88-4c2d-ae60-b074e5626ea7,Centre de Santé Lubumbashi Nord — Test,8928b257-5c6a-46ff-9ebb-39b2842f218f,hk03x8,Kipushi (for Lubumbashi city),provisional
+2a824e77-fe88-4c2d-ae60-b074e5626ea7,Centre de Santé Lubumbashi Nord — Test,8928b257-5c6a-46ff-9ebb-39b2842f218f,v-lubumbashi,Lubumbashi (city),confirmed
 5e4373d4-d41a-45f4-8be7-21df406b2371,Centre de Santé de Référence Kinshasa — Test,0f637e0e-2373-4689-8c41-2686573ac35c,ks01c1,Kinshasa,confirmed
-6782042f-015d-4258-8504-d758c154cb7d,Hôpital Général de Référence Bukavu — Test,7ec930ca-24a1-4fb5-9f42-2d941b2ff87a,sk03r2,Kabare (for Bukavu city),provisional
+6782042f-015d-4258-8504-d758c154cb7d,Hôpital Général de Référence Bukavu — Test,7ec930ca-24a1-4fb5-9f42-2d941b2ff87a,v-bukavu,Bukavu (city),confirmed
