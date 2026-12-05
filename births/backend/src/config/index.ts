@@ -40,5 +40,7 @@ export const config = {
 
   pdf: {
     storagePath: path.resolve(process.cwd(), process.env.PDF_STORAGE_PATH || './data/certificates'),
+    // Public verification page the certificate's QR code points to (certificate id appended).
+    verifyBaseUrl: (process.env.VERIFY_BASE_URL || 'https://births.bcs.localhost:8443/verifier').replace(/\/+$/, ''),
   },
 } as const;

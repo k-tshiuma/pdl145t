@@ -106,7 +106,8 @@ export class PDFService {
     });
 
     // ── QR code de vérification (dans le bandeau, à droite) ───────────────
-    const qrData = this.qrPayload(cert.id, cert.certificate_number, child.system_id, child.birth_datetime);
+    // The QR code opens the public verification page for this certificate.
+    const qrData = `${config.pdf.verifyBaseUrl}/${cert.id}`;
     const qrPng = await QRCode.toBuffer(qrData, { type: 'png', errorCorrectionLevel: 'M', margin: 1, width: 300 });
     const qrImage = await pdfDoc.embedPng(qrPng);
     const qrSize = 96;
@@ -235,6 +236,10 @@ export class PDFService {
       { x: 40, y: 50, size: 7, font: fontBold, color: rgb(0.7, 0.3, 0) }
     );
 
+    page.drawText(`Vérifier cet acte : scannez le QR code ou ouvrez ${qrData}`, {
+      x: 40, y: 35, size: 7, font: fontRegular, color: rgb(0.3, 0.3, 0.3),
+    });
+
     // ── Sauvegarder le PDF ────────────────────────────────────────────────
     const pdfBytes = await pdfDoc.save();
     const buffer = Buffer.from(pdfBytes);
@@ -273,21 +278,6 @@ export class PDFService {
     } catch {
       return { name: clinicId, location: null };
     }
-  }
-
-  /**
-   * Text encoded in the certificate's QR code: identifies the record so a printed
-   * certificate can be matched to the registry. It is not signed; online
-   * verification against the registry is still to be built.
-   */
-  private qrPayload(certId: string, number: string | null, systemId: string | null, birth: string): string {
-    return [
-      'BCS-PDL145T', 'v1',
-      `CERT:${certId}`,
-      `NUM:${number ?? '-'}`,
-      `CHILD:${systemId ?? '-'}`,
-      `BORN:${String(birth).slice(0, 10)}`,
-    ].join('|');
   }
 
   private drawSection(

@@ -36,6 +36,7 @@ import { createParentRoutes } from './routes/parents.routes';
 import { createBirthRoutes } from './routes/births.routes';
 import { createGeoRoutes } from './routes/geo.routes';
 import { createDashboardRoutes } from './routes/dashboard.routes';
+import { createPublicRoutes } from './routes/public.routes';
 
 /**
  * Crée et configure l'application Express.
@@ -112,6 +113,8 @@ export function createApp() {
   });
 
   // ── Routes API ───────────────────────────────────────────────────────────
+  // Public certificate verification (QR code): no sign-in.
+  app.use('/api/public', createPublicRoutes());
   // Login, refresh and logout are served by the Administration service (/api/auth).
   app.use('/api/parents', createParentRoutes(parentsController));
   app.use('/api/births', createBirthRoutes(birthsController));

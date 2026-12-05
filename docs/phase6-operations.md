@@ -111,13 +111,26 @@ A failed health check only shows as the task's exit code; connect it to an alert
   unchanged, `README-ARCHIVE.txt`) and removed from `births/backend/data`. The Phase 3
   SQLite rollback no longer applies; restore from a PostgreSQL backup instead.
 
-## Certificate QR code
+## Certificate QR code and public verification
 
-Certificates now carry a QR code (top right) encoding
-`BCS-PDL145T|v1|CERT:<id>|NUM:<number>|CHILD:<system id>|BORN:<date>`, also stored in
-`birth_certificates.qr_code_data`. It identifies the record; it is **not signed**, and
-there is no online verification page yet. Its legal use still needs approval by the
-civil registry, as the PDF service notes.
+The QR code (top right) and the last line of every certificate hold a link to
+`VERIFY_BASE_URL/<certificate id>` (`births/backend/.env`), e.g.
+`https://births.<domain>/verifier/3f2a…`. The link opens a **public page, no sign-in
+needed**, that says whether the certificate is authentic, cancelled or not found, with what
+is needed to compare against the paper: the child's names, sex, date of birth, system ID,
+certificate number, health centre, issue date and legal status (pre-registration or
+validated by the civil registrar).
+
+- Never shown: parents' names, national IDs, addresses.
+- API: `GET /api/public/certificates/:id` (Births). Certificate IDs are random UUIDs;
+  lookups are limited to 30 per minute per address (`VERIFY_RATE_LIMIT`) and every lookup,
+  found or not, is audited (`CERTIFICATE_VERIFIED`).
+- `/verifier` without an ID lets someone type the code printed at the bottom of the certificate.
+- Certificates generated before this change keep their old QR code (plain text, no link).
+- Tests: `tests/e2e/certificate_verify.py` (16/16, including the scanned link opened in a
+  browser through the HTTPS proxy).
+- The QR code proves which record a paper belongs to, not that the paper is unaltered: the
+  verifier must compare the details shown with the document.
 
 ## Before going live
 
@@ -127,6 +140,8 @@ civil registry, as the PDF service notes.
       (Windows: NSSM or similar; Linux: systemd).
 - [ ] Firewall: only 443 (and 80 for the redirect) open; PostgreSQL and the APIs stay local.
 - [ ] Register the scheduled tasks; copy backups to encrypted off-machine storage.
+- [ ] `VERIFY_BASE_URL` set to the public Births address, so printed QR codes open the
+      real verification page.
 - [ ] A current Apache release on the production server (XAMPP here has 2.4.48).
 - [ ] Map tiles come from OpenStreetMap over the internet; offline sites need another
       tile source.
