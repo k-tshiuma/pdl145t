@@ -1,62 +1,62 @@
 import { useBirthDraftStore } from '../../../stores/birth-draft.store';
-import { api } from '../../../services/api';
 import { useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
+import { nowWithOffset, parentRef, submitRegistration } from '../../../offline/submit';
 
 /**
  * Étape 7 : Récapitulatif — Revue complète avant validation.
+ *
+ * Confirming saves the whole registration (parents, child, clinical exam, vaccines) on the
+ * device, encrypted, then sends it to the server; offline, it is sent automatically later.
  */
 export function SummaryStep() {
   const store = useBirthDraftStore();
   const [error, setError] = useState<string | null>(null);
 
   const handleConfirm = async () => {
-    if (!store.birthId) return;
+    if (!store.birthId || !store.childData) return;
     setError(null);
-
+    const child = store.childData;
+    const registration = {
+      client_id: store.birthId,
+      recorded_at: nowWithOffset(),
+      offline: !navigator.onLine,
+      father: parentRef(store.fatherId, store.fatherData, store.fatherUnknown),
+      mother: parentRef(store.motherId, store.motherData, store.motherUnknown),
+      father_unknown: store.fatherUnknown,
+      mother_unknown: store.motherUnknown,
+      child: {
+        first_names: child.first_names ?? '',
+        last_name: child.last_name ?? '',
+        post_names: child.post_names,
+        birth_datetime: child.birth_datetime ?? '',
+        birth_place: child.birth_place,
+        gender: child.gender,
+        birth_type: child.birth_type ?? 'SINGLE',
+        birth_order: child.birth_order ?? 1,
+      },
+      clinical: store.clinicalData,
+      vaccines: store.vaccinesData,
+    };
+    const mother = store.motherData ? `${store.motherData.first_names} ${store.motherData.last_name}` : null;
     try {
-      let finalFatherId = store.fatherId;
-      if (!store.fatherUnknown && !finalFatherId && store.fatherData) {
-        // Create father
-        const res = await api.post('/parents', store.fatherData);
-        finalFatherId = res.data.data.id;
-        store.setFatherId(finalFatherId);
-      }
-
-      let finalMotherId = store.motherId;
-      if (!store.motherUnknown && !finalMotherId && store.motherData) {
-        // Create mother
-        const res = await api.post('/parents', store.motherData);
-        finalMotherId = res.data.data.id;
-        store.setMotherId(finalMotherId);
-      }
-
-      const response = await api.post(`/births/${store.birthId}/confirm`, {
-        child: {
-          first_names: store.childData?.first_names ?? '',
-          last_name: store.childData?.last_name ?? '',
-          post_names: store.childData?.post_names,
-          birth_datetime: store.childData?.birth_datetime ?? new Date().toISOString(),
-          birth_place: store.childData?.birth_place,
-          gender: store.childData?.gender,
-          birth_type: store.childData?.birth_type ?? 'SINGLE',
-          birth_order: store.childData?.birth_order ?? 1,
-          father_id: finalFatherId,
-          mother_id: finalMotherId,
-          father_unknown: store.fatherUnknown,
-          mother_unknown: store.motherUnknown,
-        },
-        province_code: 'KIN', // TODO: extraire du centre de santé
+      const result = await submitRegistration(registration, {
+        child: `${child.first_names ?? ''} ${child.last_name ?? ''}`.trim(),
+        mother,
+        birth: child.birth_datetime ?? '',
       });
-      if (response.data?.data?.child?.system_id) {
-        store.setChildData({
-          ...store.childData!,
-          system_id: response.data.data.child.system_id,
-        });
+      if (result === null) {
+        store.setSubmitOutcome('queued');               // offline: sent automatically later
+      } else if (result.status === 'rejected') {
+        setError(result.error ?? "L'enregistrement a été refusé");
+        return;
+      } else {
+        if (result.child_system_id) store.setChildData({ ...child, system_id: result.child_system_id });
+        store.setSubmitOutcome(result.status === 'saved_as_draft' ? 'draft' : 'created');
       }
       store.nextStep(); // → certificate step
     } catch (err: any) {
-      setError(err?.response?.data?.error?.message ?? 'Erreur lors de la validation');
+      setError(err?.message ?? 'Erreur lors de la validation');
     }
   };
 

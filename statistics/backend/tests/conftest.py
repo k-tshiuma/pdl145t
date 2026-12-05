@@ -1,4 +1,6 @@
-"""Tests run against the development PostgreSQL database.
+"""Tests run against the development PostgreSQL database, freshly migrated:
+run `database/etl/migrate_sqlite.py --reset` first (some tests expect exact counts, and
+other test suites such as tests/e2e/phase7_sync.py add births).
 
 Tokens are minted with the development private key (deploy/keys), so the Statistics
 service is tested on its own. Extra rows are inserted through the schema-owner

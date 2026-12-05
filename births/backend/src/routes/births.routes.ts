@@ -8,6 +8,7 @@ export function createBirthRoutes(controller: BirthsController): Router {
 
   router.use(authMiddleware, requireClinicStaff);
 
+  router.post('/sync', requirePermission('births', 'draft'), controller.sync);
   router.post('/draft', requirePermission('births', 'draft'), controller.createDraft);
   router.get('/', requirePermission('births', 'read'), controller.list);
   router.get('/:id', requirePermission('births', 'read'), controller.getById);

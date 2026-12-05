@@ -12,7 +12,7 @@ const searchSchema = z.object({
   limit: z.coerce.number().int().positive().max(100).optional().default(20),
 });
 
-const createParentSchema = z.object({
+export const createParentSchema = z.object({
   nin: z.string().regex(/^\d{9}$/, 'NIN doit être composé de 9 chiffres').optional().nullable().or(z.literal('')),
   first_names: z.string().min(2, 'Prénom(s) requis'),
   last_name: z.string().min(2, 'Nom requis'),

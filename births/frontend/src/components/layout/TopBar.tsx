@@ -1,6 +1,8 @@
 import { useAuthStore } from '../../stores/auth.store';
-import { LogOut } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { LogOut, CloudUpload } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useOfflineStore } from '../../offline/sync';
+import { lockOffline } from '../../offline/session';
 import { api } from '../../services/api';
 
 /**
@@ -12,10 +14,15 @@ export function TopBar() {
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
   const navigate = useNavigate();
+  const waiting = useOfflineStore((s) => s.pending + s.rejected);
 
   const handleLogout = async () => {
+    if (waiting > 0 && !confirm(
+      `${waiting} enregistrement(s) n'ont pas encore été envoyés. Ils restent chiffrés sur cet appareil `
+      + 'et seront envoyés à votre prochaine connexion. Se déconnecter ?')) return;
     // Revoke the refresh token on the server; log out locally even if that fails.
     await api.post('/auth/logout').catch(() => undefined);
+    lockOffline();
     logout();
     navigate('/login');
   };
@@ -44,6 +51,16 @@ export function TopBar() {
             <p className="text-white text-body-sm font-medium">{user.username}</p>
             <p className="text-blue-100 text-label-md uppercase">{user.roleName.replace(/_/g, ' ')}</p>
           </div>
+
+          <Link to="/sync" aria-label="Synchronisation" data-testid="sync-indicator"
+                className="relative flex items-center p-2 rounded-full text-white hover:bg-white/20 transition-colors">
+            <CloudUpload className="w-5 h-5" />
+            {waiting > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 min-w-[1.1rem] h-[1.1rem] rounded-full bg-golden-yellow text-ink text-[0.65rem] font-bold flex items-center justify-center px-1">
+                {waiting}
+              </span>
+            )}
+          </Link>
 
           <button
             onClick={handleLogout}

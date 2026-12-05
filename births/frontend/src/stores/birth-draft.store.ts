@@ -24,6 +24,10 @@ interface BirthDraftState {
   fatherUnknown: boolean;
   motherUnknown: boolean;
 
+  // After confirmation: validated with a certificate, kept as a draft (maid), or queued offline.
+  submitOutcome: 'created' | 'draft' | 'queued' | null;
+  setSubmitOutcome: (outcome: 'created' | 'draft' | 'queued') => void;
+
   // Actions
   setBirthId: (id: string) => void;
   setStep: (step: BirthWorkflowStep, index: number) => void;
@@ -65,6 +69,7 @@ const initialState = {
   vaccinesData: null,
   fatherUnknown: false,
   motherUnknown: false,
+  submitOutcome: null as 'created' | 'draft' | 'queued' | null,
 };
 
 export const useBirthDraftStore = create<BirthDraftState>()((set, get) => ({
@@ -99,5 +104,6 @@ export const useBirthDraftStore = create<BirthDraftState>()((set, get) => ({
   setChildData: (data) => set({ childData: data }),
   setClinicalData: (data) => set({ clinicalData: data }),
   setVaccinesData: (data) => set({ vaccinesData: data }),
+  setSubmitOutcome: (outcome) => set({ submitOutcome: outcome }),
   reset: () => set(initialState),
 }));
