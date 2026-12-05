@@ -1,19 +1,20 @@
 import { Router } from 'express';
 import { BirthsController } from '../controllers/births.controller';
 import { authMiddleware } from '../middleware/auth.middleware';
+import { requireClinicStaff, requirePermission } from '../middleware/rbac.middleware';
 
 export function createBirthRoutes(controller: BirthsController): Router {
   const router = Router();
 
-  router.use(authMiddleware);
+  router.use(authMiddleware, requireClinicStaff);
 
-  router.post('/draft', controller.createDraft);
-  router.get('/', controller.list);
-  router.get('/:id', controller.getById);
-  router.put('/:id/draft', controller.updateDraft);
-  router.post('/:id/confirm', controller.confirm);
-  router.get('/:id/certificate', controller.getCertificate);
-  router.get('/:id/certificate/pdf', controller.downloadCertificatePDF);
+  router.post('/draft', requirePermission('births', 'draft'), controller.createDraft);
+  router.get('/', requirePermission('births', 'read'), controller.list);
+  router.get('/:id', requirePermission('births', 'read'), controller.getById);
+  router.put('/:id/draft', requirePermission('births', 'draft'), controller.updateDraft);
+  router.post('/:id/confirm', requirePermission('births', 'confirm'), controller.confirm);
+  router.get('/:id/certificate', requirePermission('births', 'read'), controller.getCertificate);
+  router.get('/:id/certificate/pdf', requirePermission('certificates', 'download'), controller.downloadCertificatePDF);
 
   return router;
 }

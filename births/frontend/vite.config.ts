@@ -13,6 +13,12 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
+      // Central login (Administration service). Must come before the generic /api rule.
+      '/api/auth': {
+        target: 'http://localhost:3003',
+        changeOrigin: true,
+        secure: false,
+      },
       '/api': {
         target: 'http://localhost:3001',
         changeOrigin: true,

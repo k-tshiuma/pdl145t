@@ -3,13 +3,10 @@ import { BirthService } from '../services/birth.service';
 import { PDFService } from '../services/pdf.service';
 import { ICertificateRepository } from '../repositories/interfaces/ICertificateRepository';
 import { NotFoundError } from '../utils/errors';
+import { assertOwnClinic } from '../middleware/rbac.middleware';
 import { z } from 'zod';
 import fs from 'fs';
 import path from 'path';
-
-const createDraftSchema = z.object({
-  health_center_id: z.string().uuid('ID centre de santé invalide'),
-});
 
 const confirmSchema = z.object({
   child: z.object({
@@ -44,10 +41,17 @@ export class BirthsController {
     private readonly certRepo: ICertificateRepository,
   ) {}
 
+  /** Loads the birth in the URL and 404s if it belongs to another clinic. */
+  private async ownBirth(req: Request) {
+    const record = await this.birthService.getById(req.params.id);
+    assertOwnClinic(req, record.birth.health_center_id, 'Dossier de naissance');
+    return record;
+  }
+
   createDraft = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { health_center_id } = createDraftSchema.parse(req.body);
-      const birth = await this.birthService.createDraft(health_center_id, req.user!.userId);
+      // The clinic always comes from the token, never from the request body.
+      const birth = await this.birthService.createDraft(req.user!.healthCenterId!, req.user!.userId);
       res.status(201).json({ success: true, data: birth });
     } catch (err) {
       next(err);
@@ -59,9 +63,8 @@ export class BirthsController {
       const result = await this.birthService.list({
         page: Number(req.query.page) || 1,
         limit: Number(req.query.limit) || 20,
-        healthCenterId: req.query.health_center_id as string,
+        healthCenterId: req.user!.healthCenterId!,
         status: req.query.status as any,
-        registeredBy: req.user?.roleName === 'AGENT_SANTE' ? req.user.userId : undefined,
       });
       res.json({ success: true, data: result });
     } catch (err) {
@@ -72,6 +75,7 @@ export class BirthsController {
   getById = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const record = await this.birthService.getById(req.params.id);
+      assertOwnClinic(req, record.birth.health_center_id, 'Dossier de naissance');
       res.json({ success: true, data: record });
     } catch (err) {
       next(err);
@@ -80,6 +84,7 @@ export class BirthsController {
 
   updateDraft = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
+      await this.ownBirth(req);
       const birth = await this.birthService.updateDraft(req.params.id, req.body, req.user!.userId);
       res.json({ success: true, data: birth });
     } catch (err) {
@@ -89,6 +94,7 @@ export class BirthsController {
 
   confirm = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
+      await this.ownBirth(req);
       const { child, province_code } = confirmSchema.parse(req.body);
 
       // Règle des 24 heures pour la naissance
@@ -145,6 +151,7 @@ export class BirthsController {
 
   getCertificate = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
+      await this.ownBirth(req);
       const cert = await this.certRepo.findByBirthId(req.params.id);
       if (!cert) throw new NotFoundError('Certificat');
       res.json({ success: true, data: cert });
@@ -155,6 +162,7 @@ export class BirthsController {
 
   downloadCertificatePDF = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
+      await this.ownBirth(req);
       const cert = await this.certRepo.findByBirthId(req.params.id);
       if (!cert) throw new NotFoundError('Certificat');
 

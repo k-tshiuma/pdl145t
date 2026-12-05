@@ -36,8 +36,9 @@ export function LoginPage() {
     setServerError(null);
     try {
       const response = await api.post<ApiResponse<LoginResponse>>('/auth/login', data);
-      const { accessToken, refreshToken, user } = response.data.data;
-      setAuth(accessToken, refreshToken, user);
+      // The refresh token is kept by the browser in an HttpOnly cookie, not in JavaScript.
+      const { accessToken, user } = response.data.data;
+      setAuth(accessToken, user);
       navigate('/');
     } catch (err: any) {
       const message = err?.response?.data?.error?.message ?? 'Erreur de connexion';

@@ -44,10 +44,8 @@ api.interceptors.response.use(
       (originalRequest as any)._retry = true;
 
       try {
-        const refreshToken = useAuthStore.getState().refreshToken;
-        if (!refreshToken) throw new Error('No refresh token');
-
-        const { data } = await axios.post(`${BASE_URL}/auth/refresh`, { refreshToken });
+        // The refresh token travels in an HttpOnly cookie scoped to /api/auth.
+        const { data } = await axios.post(`${BASE_URL}/auth/refresh`, null, { withCredentials: true });
         useAuthStore.getState().setAccessToken(data.data.accessToken);
 
         if (originalRequest.headers) {

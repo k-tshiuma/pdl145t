@@ -47,94 +47,27 @@ export interface HealthCenter {
 }
 
 // ─── RBAC ────────────────────────────────────────────────────────────────────
+// Roles come from the central token (decision 0001). Births is the clinic tool:
+// only clinic staff (DOCTOR, NURSE, MAID) may use its API.
 
-export type RoleName =
-  | 'AGENT_SANTE'
-  | 'SAGE_FEMME'
-  | 'SUPERVISEUR_ZONE'
-  | 'ADMIN_PROVINCIAL'
-  | 'ADMIN_NATIONAL'
-  | 'AUDITEUR'
-  | 'OFFICIER_ETAT_CIVIL';
+export type StaffRole = 'DOCTOR' | 'NURSE' | 'MAID' | 'CIVIL_REGISTRAR';
+export type AdminRole = 'SUPER_ADMIN' | 'ADMIN' | 'AUDITOR';
+export type RoleName = StaffRole | AdminRole;
 
 export interface RolePermissions {
   births: {
-    create: boolean;
-    read: 'own_center' | 'territory' | 'province' | 'national' | false;
-    validate: boolean;
-    correct: boolean;
-    cancel: boolean;
+    draft: boolean;    // create and edit draft registrations
+    confirm: boolean;  // confirm a registration (issues the certificate)
+    read: boolean;     // own clinic only
   };
   parents: {
     create: boolean;
-    read: 'own_center' | 'territory' | 'province' | 'national' | false;
+    read: boolean;
     update: boolean;
   };
   certificates: {
-    generate: boolean;
-    validate: boolean;
     download: boolean;
   };
-  users: {
-    create: boolean;
-    read: boolean;
-    update: boolean;
-    deactivate: boolean;
-  };
-  audit: {
-    read: 'own_center' | 'territory' | 'province' | 'national' | false;
-  };
-  sync: {
-    push: boolean;
-    resolveConflicts: boolean;
-  };
-}
-
-export interface Role {
-  id: string;
-  name: RoleName;
-  description: string | null;
-  permissions: string; // JSON stringifié de RolePermissions
-  created_at: string;
-}
-
-// ─── Utilisateurs ────────────────────────────────────────────────────────────
-
-export interface User {
-  id: string;
-  username: string;
-  email: string | null;
-  password_hash: string;
-  first_name: string | null;
-  last_name: string | null;
-  role_id: string;
-  health_center_id: string | null;
-  province_id: string | null;
-  territory_id: string | null;
-  is_active: number;
-  failed_login_attempts: number;
-  locked_until: string | null;
-  last_login: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface UserWithRole extends User {
-  role: Role;
-}
-
-export interface UserPublic {
-  id: string;
-  username: string;
-  email: string | null;
-  first_name: string | null;
-  last_name: string | null;
-  role_id: string;
-  role_name: RoleName;
-  health_center_id: string | null;
-  province_id: string | null;
-  territory_id: string | null;
-  is_active: boolean;
 }
 
 // ─── Parents ─────────────────────────────────────────────────────────────────

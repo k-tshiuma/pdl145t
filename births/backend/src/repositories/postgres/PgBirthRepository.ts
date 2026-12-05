@@ -4,7 +4,7 @@ import { Birth, BirthStatus, PaginatedResult, PaginationParams } from '../../mod
 import { IBirthRepository, CreateBirthDTO } from '../interfaces/IBirthRepository';
 import { NotFoundError } from '../../utils/errors';
 
-export class SqliteBirthRepository implements IBirthRepository {
+export class PgBirthRepository implements IBirthRepository {
   constructor(private readonly db: Knex) {}
 
   async findById(id: string): Promise<Birth | null> {

@@ -1,6 +1,7 @@
 // Log into both PDL-145T frontends in a headless system browser and screenshot the result.
 // Usage: node driver.mjs [births|statistics|all]   (default: all)
-// Env: PDL_USER / PDL_PASS (default: seeded admin.national.test / Test1234!),
+// Env: PDL_USER / PDL_PASS (default: agent.test for births — Births accepts clinic staff only —
+//      and admin.national.test for statistics; password Test1234!),
 //      SHOT_DIR (default: <repo>/.run-logs/shots), BROWSER_CHANNEL (msedge|chrome, default msedge).
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
@@ -9,7 +10,6 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const SHOT_DIR = process.env.SHOT_DIR ?? resolve(ROOT, '.run-logs/shots');
-const USER = process.env.PDL_USER ?? 'admin.national.test';
 const PASS = process.env.PDL_PASS ?? 'Test1234!';
 mkdirSync(SHOT_DIR, { recursive: true });
 
@@ -17,10 +17,12 @@ const apps = {
   births: {
     url: 'http://localhost:5173/login',
     user: 'input[placeholder="ex: agent.test"]',
+    login: process.env.PDL_USER ?? 'agent.test',
   },
   statistics: {
     url: 'http://localhost:5174/',
     user: 'input[type="text"]',
+    login: process.env.PDL_USER ?? 'admin.national.test',
   },
 };
 
@@ -39,7 +41,7 @@ for (const name of targets) {
 
   await page.goto(app.url, { waitUntil: 'networkidle' });
   await page.screenshot({ path: `${SHOT_DIR}/${name}-login.png` });
-  await page.fill(app.user, USER);
+  await page.fill(app.user, app.login);
   await page.fill('input[type="password"]', PASS);
   await page.click('button[type="submit"]');
   // Success = the password field goes away (both apps swap the login form for a dashboard).

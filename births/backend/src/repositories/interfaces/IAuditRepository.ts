@@ -1,5 +1,3 @@
-import { AuditLog } from '../../models';
-
 export interface CreateAuditLogDTO {
   user_id?: string | null;
   username?: string | null;
@@ -16,18 +14,10 @@ export interface CreateAuditLogDTO {
   error_message?: string | null;
 }
 
+/**
+ * Writes to the shared, append-only audit.events table. Births can insert but not
+ * read events (reading is done through the Administration service).
+ */
 export interface IAuditRepository {
-  create(data: CreateAuditLogDTO): Promise<AuditLog>;
-  findById(id: string): Promise<AuditLog | null>;
-  list(filters?: {
-    userId?: string;
-    action?: string;
-    entityType?: string;
-    entityId?: string;
-    healthCenterId?: string;
-    fromDate?: string;
-    toDate?: string;
-    page?: number;
-    limit?: number;
-  }): Promise<{ data: AuditLog[]; total: number }>;
+  create(data: CreateAuditLogDTO): Promise<void>;
 }

@@ -11,7 +11,7 @@ import {
 import { IParentRepository } from '../interfaces/IParentRepository';
 import { NotFoundError } from '../../utils/errors';
 
-export class SqliteParentRepository implements IParentRepository {
+export class PgParentRepository implements IParentRepository {
   constructor(private readonly db: Knex) {}
 
   async findByNIN(nin: string): Promise<Parent | null> {

@@ -17,3 +17,6 @@ births/backend/logs/
 .venv/
 __pycache__/
 *.pyc
+
+# Token signing keys
+deploy/keys/

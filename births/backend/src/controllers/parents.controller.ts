@@ -32,7 +32,7 @@ const createParentSchema = z.object({
   address_province: z.string().optional().nullable().or(z.literal('')),
   village_quarter_id: z.string().uuid().optional().nullable(),
   commune_sector_id: z.string().uuid().optional().nullable(),
-  territory_id: z.string().uuid().optional().nullable(),
+  territory_id: z.string().min(1).max(64).optional().nullable(), // a territory or city id (e.g. 'ks01c1')
   province_id: z.string().uuid().optional().nullable(),
 });
 
