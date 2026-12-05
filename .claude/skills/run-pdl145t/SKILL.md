@@ -10,7 +10,7 @@ All paths below are relative to the repo root `pdl145t/`. `S=.claude/skills/run-
 | app | frontend | backend API | code |
 |---|---|---|---|
 | births | http://localhost:5173 (proxies `/api/auth` → 3003, `/api` → 3001) | http://localhost:3001 | `births/frontend`, `births/backend` (TS, nodemon) |
-| login | — | http://localhost:3003 (`/api/auth/*`) | `admin/backend` (Python, FastAPI) |
+| admin | http://localhost:5175 (proxies `/api` → 3003) | http://localhost:3003 (`/api/auth/*`, `/api/admin/*`) | `admin/frontend`, `admin/backend` (Python, FastAPI) |
 | statistics | http://localhost:5174 | http://localhost:3002 | `statistics/frontend`, `statistics/backend` (JS) |
 
 Births uses PostgreSQL (`deploy/docker-compose.yml`; Docker Desktop must be running). Statistics opens `births/backend/data/pdl145t.db` **read-only**, so it does not see births registered since the PostgreSQL cutover. First-time database and Python setup: `database/README.md`.
@@ -27,9 +27,9 @@ S=.claude/skills/run-pdl145t
 ## Run (agent path)
 
 ```bash
-bash $S/start.sh          # starts PostgreSQL + all 5 services in background, polls until every port answers
+bash $S/start.sh          # starts PostgreSQL + all 6 services in background, polls until every port answers
 node $S/driver.mjs        # logs into both apps; or: node $S/driver.mjs births|statistics
-bash $S/stop.sh           # kills listeners on 3001/3002/3003/5173/5174 (PostgreSQL keeps running)
+bash $S/stop.sh           # kills listeners on 3001/3002/3003/5173/5174/5175 (PostgreSQL keeps running)
 ```
 
 - **Driver output:** the driver prints `births: login OK -> http://localhost:5173/` and does the same for statistics. It exits with code 1 if a login fails, and it prints any browser console errors.
@@ -47,7 +47,8 @@ curl -s -X POST -H 'Content-Type: application/json' -d '{"username":"admin.natio
 
 ## Test
 
-- Login service: `cd admin/backend && .venv/Scripts/python -m pytest -q` (needs PostgreSQL).
+- Login and admin API: `cd admin/backend && .venv/Scripts/python -m pytest -q` (needs PostgreSQL).
+- Admin UI in a browser (all services running): `node tests/e2e/phase4_admin_ui.mjs`; screenshots in `.run-logs/shots/phase4-*.png`. Log into the admin UI as `admin.national.test`.
 - Births end to end (all services running): `admin/backend/.venv/Scripts/python tests/e2e/phase3_smoke.py`. Run `database/etl/migrate_sqlite.py --reset` first for a clean data set. Logins are rate-limited to 10 per 15 minutes per IP; start the login service with `LOGIN_RATE_LIMIT="1000 per minute"` for repeated runs.
 - The Births backend and frontend have no unit tests (`npx jest` finds no `tests` folder). Use the driver to check UI changes.
 

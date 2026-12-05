@@ -10,13 +10,12 @@ from typing import Optional
 
 from sqlalchemy import text
 
-from .. import audit, config, security
+from .. import audit, config, passwords, security
+from ..errors import ApiError
 
 
-class AuthError(Exception):
-    def __init__(self, status, code, message):
-        super().__init__(message)
-        self.status, self.code, self.message = status, code, message
+class AuthError(ApiError):
+    pass
 
 
 def _unauthorized(message="Identifiants incorrects"):
@@ -35,10 +34,12 @@ class Account:
     password_hash: str
     failed_login_attempts: int
     locked_until: Optional[datetime]
+    must_change_password: bool
     perm_version: int
     clinic_id: Optional[str]
     area_id: Optional[str]
     province_id: Optional[str]
+    clinic_status: Optional[str] = None
 
     @property
     def table(self):
@@ -57,15 +58,15 @@ class Account:
 
 _ADMIN_SELECT = """
     SELECT 'ADMIN' AS type, a.id, a.username, a.first_name, a.last_name, a.role, a.status,
-           a.password_hash, a.failed_login_attempts, a.locked_until, a.perm_version,
+           a.password_hash, a.failed_login_attempts, a.locked_until, a.must_change_password, a.perm_version,
            NULL::uuid AS clinic_id, a.scope_area_id AS area_id,
-           coalesce(a.scope_province_id, ar.province_id) AS province_id
+           coalesce(a.scope_province_id, ar.province_id) AS province_id, NULL AS clinic_status
     FROM admin.admins a LEFT JOIN clinics.areas ar ON ar.id = a.scope_area_id
 """
 _STAFF_SELECT = """
     SELECT 'STAFF' AS type, s.id, s.username, s.first_name, s.last_name, s.category AS role, s.status,
-           s.password_hash, s.failed_login_attempts, s.locked_until, s.perm_version,
-           asg.clinic_id, coalesce(asg.area_id, c.area_id) AS area_id, ar.province_id
+           s.password_hash, s.failed_login_attempts, s.locked_until, s.must_change_password, s.perm_version,
+           asg.clinic_id, coalesce(asg.area_id, c.area_id) AS area_id, ar.province_id, c.status AS clinic_status
     FROM personnel.staff s
     LEFT JOIN personnel.staff_assignments asg ON asg.staff_id = s.id AND asg.ends_on IS NULL
     LEFT JOIN clinics.clinics c ON c.id = asg.clinic_id
@@ -98,6 +99,8 @@ def _check_usable(account):
         raise _unauthorized("Compte désactivé — contactez votre administrateur")
     if account.type == "STAFF" and not (account.clinic_id or account.area_id):
         raise AuthError(403, "AUTHORIZATION_ERROR", "Aucune affectation active — contactez votre administrateur")
+    if account.clinic_status == "INACTIVE":
+        raise AuthError(403, "AUTHORIZATION_ERROR", "Votre centre de santé est désactivé — contactez votre administrateur")
 
 
 def _issue_refresh(conn, account, expires_at, ip, user_agent):
@@ -116,9 +119,11 @@ def _revoke_all(conn, account_type, account_id):
     """), {"t": account_type, "a": account_id})
 
 
-def login(conn, username, password, ip=None, user_agent=None):
-    """Returns (account, access_token, refresh_raw, refresh_expires_at)."""
-    ctx = {"ip": ip, "user_agent": user_agent}
+def _authenticate(conn, username, password, ctx):
+    """Checks credentials, lockout and account state; returns (account, replacement_hash).
+
+    Records failures (counters, lockout, audit) and commits them before raising.
+    """
     account = find_by_username(conn, username)
     if account is None:
         security.burn_password_check(password)
@@ -153,6 +158,23 @@ def login(conn, username, password, ip=None, user_agent=None):
         audit.record(conn, "LOGIN_FAILED", account=account, result="FAILURE", error=e.message, **ctx)
         conn.commit()
         raise
+    return account, new_hash
+
+
+def login(conn, username, password, ip=None, user_agent=None):
+    """Returns (account, access_token, refresh_raw, refresh_expires_at).
+
+    An account that must change its password gets no tokens: the result is
+    (account, None, None, None) and the client calls change_password next.
+    """
+    ctx = {"ip": ip, "user_agent": user_agent}
+    account, new_hash = _authenticate(conn, username, password, ctx)
+    if account.must_change_password:
+        conn.execute(text(f"UPDATE {account.table} SET failed_login_attempts = 0, locked_until = NULL WHERE id = :id"),
+                     {"id": account.id})
+        audit.record(conn, "LOGIN_PASSWORD_CHANGE_REQUIRED", account=account, **ctx)
+        conn.commit()
+        return account, None, None, None
 
     conn.execute(text(f"""
         UPDATE {account.table}
@@ -162,6 +184,32 @@ def login(conn, username, password, ip=None, user_agent=None):
     """), {"h": new_hash, "id": account.id})
     raw, _, expires_at = _issue_refresh(conn, account, _now() + timedelta(seconds=config.REFRESH_TOKEN_TTL), ip, user_agent)
     audit.record(conn, "LOGIN", account=account, details={"password_rehashed": new_hash is not None}, **ctx)
+    conn.commit()
+    return account, security.issue_access_token(account), raw, expires_at
+
+
+def change_password(conn, username, current_password, new_password, ip=None, user_agent=None):
+    """Sets a new password after checking the current one, then logs the user in.
+
+    Used at first login (one-time password) and by any user who wants to change it.
+    Ends every existing session of the account. Returns the same tuple as login().
+    """
+    ctx = {"ip": ip, "user_agent": user_agent}
+    account, _ = _authenticate(conn, username, current_password, ctx)
+    passwords.check_policy(new_password, account.username)
+    if new_password == current_password:
+        raise AuthError(400, "VALIDATION_ERROR", "Le nouveau mot de passe doit être différent de l'actuel")
+    conn.execute(text(f"""
+        UPDATE {account.table}
+        SET password_hash = :h, must_change_password = false, failed_login_attempts = 0,
+            locked_until = NULL, last_login = now(), updated_at = now()
+        WHERE id = :id
+    """), {"h": security.password_hasher.hash(new_password), "id": account.id})
+    _revoke_all(conn, account.type, account.id)
+    account.must_change_password = False
+    raw, _, expires_at = _issue_refresh(conn, account, _now() + timedelta(seconds=config.REFRESH_TOKEN_TTL),
+                                        ip, user_agent)
+    audit.record(conn, "PASSWORD_CHANGED", account=account, **ctx)
     conn.commit()
     return account, security.issue_access_token(account), raw, expires_at
 

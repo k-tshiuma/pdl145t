@@ -18,11 +18,81 @@ const loginSchema = z.object({
 
 type LoginFormData = z.infer<typeof loginSchema>;
 
+const changeSchema = z.object({
+  newPassword: z.string().min(10, 'Au moins 10 caractères'),
+  confirm: z.string(),
+}).refine((d) => d.newPassword === d.confirm, { message: 'Les mots de passe ne correspondent pas', path: ['confirm'] });
+
+type ChangeFormData = z.infer<typeof changeSchema>;
+
+/**
+ * Shown after signing in with a one-time password: the account gets no session
+ * until the password is changed.
+ */
+function ChangePasswordForm({ credentials, onDone }: {
+  credentials: LoginFormData;
+  onDone: (response: LoginResponse) => void;
+}) {
+  const [serverError, setServerError] = useState<string | null>(null);
+  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<ChangeFormData>({
+    resolver: zodResolver(changeSchema),
+  });
+
+  const onSubmit = async (data: ChangeFormData) => {
+    setServerError(null);
+    try {
+      const response = await api.post<ApiResponse<LoginResponse>>('/auth/change-password', {
+        username: credentials.username,
+        currentPassword: credentials.password,
+        newPassword: data.newPassword,
+      });
+      onDone(response.data.data);
+    } catch (err: any) {
+      setServerError(err?.response?.data?.error?.message ?? 'Erreur lors du changement de mot de passe');
+    }
+  };
+
+  return (
+    <form
+      onSubmit={handleSubmit(onSubmit)}
+      className="w-full max-w-md bg-white rounded-3xl p-6 md:p-8 space-y-5 shadow-soft z-10 relative"
+    >
+      <h2 className="text-headline-md text-primary-text text-center font-semibold">Nouveau mot de passe</h2>
+      <p className="text-body-sm text-on-surface-variant text-center">
+        Votre mot de passe est provisoire. Choisissez un mot de passe personnel d'au moins 10 caractères.
+      </p>
+
+      {serverError && (
+        <div className="flex items-start gap-2 bg-error-container p-3 rounded text-body-sm text-error">
+          <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
+          <span>{serverError}</span>
+        </div>
+      )}
+
+      <Input label="Nouveau mot de passe" type="password" required autoComplete="new-password"
+             error={errors.newPassword?.message} {...register('newPassword')} />
+      <Input label="Confirmer le mot de passe" type="password" required autoComplete="new-password"
+             error={errors.confirm?.message} {...register('confirm')} />
+
+      <Button type="submit" fullWidth loading={isSubmitting}>
+        Enregistrer et se connecter
+      </Button>
+    </form>
+  );
+}
+
 export function LoginPage() {
   const navigate = useNavigate();
   const setAuth = useAuthStore((s) => s.setAuth);
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [mustChange, setMustChange] = useState<LoginFormData | null>(null);
+
+  const signIn = ({ accessToken, user }: LoginResponse) => {
+    // The refresh token is kept by the browser in an HttpOnly cookie, not in JavaScript.
+    setAuth(accessToken!, user);
+    navigate('/');
+  };
 
   const {
     register,
@@ -36,10 +106,11 @@ export function LoginPage() {
     setServerError(null);
     try {
       const response = await api.post<ApiResponse<LoginResponse>>('/auth/login', data);
-      // The refresh token is kept by the browser in an HttpOnly cookie, not in JavaScript.
-      const { accessToken, user } = response.data.data;
-      setAuth(accessToken, user);
-      navigate('/');
+      if (response.data.data.passwordChangeRequired) {
+        setMustChange(data);
+        return;
+      }
+      signIn(response.data.data);
     } catch (err: any) {
       const message = err?.response?.data?.error?.message ?? 'Erreur de connexion';
       setServerError(message);
@@ -65,8 +136,10 @@ export function LoginPage() {
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col items-center justify-center px-4 z-10 w-full py-8 md:py-0">
+        {mustChange && <ChangePasswordForm credentials={mustChange} onDone={signIn} />}
+
         {/* Formulaire */}
-        <form
+        {!mustChange && <form
           onSubmit={handleSubmit(onSubmit)}
           className="w-full max-w-md bg-white rounded-3xl p-6 md:p-8 space-y-5 shadow-soft z-10 relative"
         >
@@ -113,7 +186,7 @@ export function LoginPage() {
           <p className="text-center text-body-sm text-on-surface-variant">
             Contactez votre administrateur si vous n'avez pas de compte
           </p>
-        </form>
+        </form>}
       </div>
       
       {/* Decorative background blob */}
