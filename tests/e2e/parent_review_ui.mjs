@@ -4,10 +4,12 @@
 // Prerequisites: login service :3003, Births API :3001, and the Births production build served
 // by `npx vite preview --port 4173` in births/frontend.
 // Run from the repository root:  node tests/e2e/parent_review_ui.mjs
+// Against the local test server:  BIRTHS_URL=https://births.bcs.localhost:9443 node tests/e2e/parent_review_ui.mjs
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
+import { apiClient } from './browser_api.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const require = createRequire(resolve(ROOT, '.claude/skills/run-pdl145t/package.json'));
@@ -36,10 +38,10 @@ const reg = (motherData, child) => ({
 });
 
 // ── Raise one flag of each kind through real syncs ─────────────────────────────────
-const token = (await (await fetch('http://127.0.0.1:3003/api/auth/login', { method: 'POST',
-  headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'agent.test', password: 'Test1234!' }) })).json()).data.accessToken;
-const sync = async (...records) => (await (await fetch('http://127.0.0.1:3001/api/births/sync', { method: 'POST',
-  headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ records }) })).json()).data.results;
+const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL ?? 'msedge', headless: true });
+const api = await apiClient(browser, BASE);
+const token = (await api('/api/auth/login', { username: 'agent.test', password: 'Test1234!' })).data.accessToken;
+const sync = async (...records) => (await api('/api/births/sync', { records }, token)).data.results;
 const dupLast = word();
 const ninLast = word();
 const shared = nin();
@@ -50,7 +52,6 @@ await sync(reg({ first_names: 'Imani', last_name: dupLast, birth_date: '1991-07-
 await sync(reg({ first_names: 'Ruth', last_name: ninLast, nin: shared }, `Deux${word().toLowerCase()}`));
 await sync(reg({ first_names: 'Grace', last_name: ninLast, nin: shared }, childLink));
 
-const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL ?? 'msedge', headless: true });
 const page = await (await browser.newContext()).newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
@@ -84,8 +85,7 @@ try {
   await lnk.getByTestId('review-done').getByText(/Lien annulé/).waitFor();
   check('wrong link separated', true);
 
-  const found = await page.request.get(`${BASE}/api/parents?nin=${corrected}`, { headers: { Authorization: `Bearer ${token}` } });
-  const parents = (await found.json()).data.data;
+  const parents = (await api(`/api/parents?nin=${corrected}`, null, token)).data.data;
   check('Grace now has her own record with the corrected number',
         parents.length === 1 && parents[0].first_names === 'Grace', JSON.stringify(parents).slice(0, 150));
 
