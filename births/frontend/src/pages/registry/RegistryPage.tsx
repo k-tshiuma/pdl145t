@@ -10,6 +10,7 @@ interface PendingAct {
   id: string;
   birth_id: string;
   issued_at: string | null;
+  history: string | null;
   system_id: string | null;
   clinic: string;
   issued_by: { name: string; category: string };
@@ -92,6 +93,12 @@ function ActCard({ act }: { act: PendingAct }) {
           {act.clinic}<br />Pré-enregistré par {act.issued_by.name || '—'}<br />le {when(act.issued_at)}
         </p>
       </div>
+
+      {act.history && (
+        <p className="bg-golden-yellow/20 border border-golden-yellow rounded-lg p-3 text-body-sm whitespace-pre-line" data-testid="registry-history">
+          <strong>Renvoyé après correction par le centre.</strong>{'\n'}{act.history}
+        </p>
+      )}
 
       <div className="text-body-sm space-y-1">
         <p>{person(act.mother, 'Mère')}</p>

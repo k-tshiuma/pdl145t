@@ -11,6 +11,7 @@ import { ParentReviewPage } from './pages/parents/ParentReviewPage';
 import { VerifyPage } from './pages/verify/VerifyPage';
 import { UnlockScreen } from './pages/login/UnlockScreen';
 import { RegistryPage } from './pages/registry/RegistryPage';
+import { RefusedPage } from './pages/births/RefusedPage';
 import { useOfflineStore } from './offline/sync';
 
 /** Clinic staff land on the dashboard; civil registrars on the acts to validate. */
@@ -58,6 +59,7 @@ export function App() {
           <Route path="/births/new" element={<BirthWorkflowPage />} />
           <Route path="/sync" element={<SyncPage />} />
           <Route path="/births/drafts" element={<DraftsPage />} />
+          <Route path="/births/refused" element={<RefusedPage />} />
           <Route path="/parents/reviews" element={<ParentReviewPage />} />
         </Route>
 

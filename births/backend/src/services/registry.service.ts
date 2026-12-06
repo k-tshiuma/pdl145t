@@ -21,7 +21,7 @@ export class RegistryService {
     const rows = await this.pending(this.db, areaId)
       .orderBy('bc.issued_at', 'asc')
       .select(
-        'bc.id', 'bc.birth_id', 'bc.issued_at', 'c.system_id',
+        'bc.id', 'bc.birth_id', 'bc.issued_at', 'bc.notes', 'c.system_id',
         'c.first_names', 'c.last_name', 'c.post_names', 'c.gender', 'c.birth_datetime', 'c.birth_place',
         'c.birth_type', 'c.birth_order', 'c.father_unknown', 'c.mother_unknown',
         'c.father_unknown_reason', 'c.mother_unknown_reason',
@@ -36,6 +36,8 @@ export class RegistryService {
       id: r.id,
       birth_id: r.birth_id,
       issued_at: r.issued_at,
+      // Set when the clinic corrected an act this registrar (or another) had refused.
+      history: r.notes ?? null,
       system_id: r.system_id,
       clinic: r.clinic_name,
       issued_by: { name: `${r.issued_by_first ?? ''} ${r.issued_by_last ?? ''}`.trim(), category: r.issued_by_category },
@@ -118,8 +120,10 @@ export class RegistryService {
     return this.db.transaction(async (trx) => {
       const { cert, place } = await this.lock(trx, certificateId, user);
       const now = new Date().toISOString();
-      // Who refused and when are in the audit event; validated_by/at stay for a validation.
-      await trx('family.birth_certificates').where({ id: cert.id }).update({ rejection_reason: reason.trim(), updated_at: now });
+      // validated_by/at stay for a validation; the clinic sees who refused and when.
+      await trx('family.birth_certificates').where({ id: cert.id }).update({
+        rejection_reason: reason.trim(), refused_by: user.userId, refused_at: now, updated_at: now,
+      });
       await trx('audit.events').insert({
         service: 'births', actor_type: 'STAFF', actor_id: user.userId, actor_username: user.username,
         action: 'CERTIFICATE_REFUSED_BY_REGISTRAR', entity_type: 'birth_certificate', entity_id: cert.id,

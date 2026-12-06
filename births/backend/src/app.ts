@@ -39,6 +39,8 @@ import { createDashboardRoutes } from './routes/dashboard.routes';
 import { createPublicRoutes } from './routes/public.routes';
 import { createRegistryRoutes } from './routes/registry.routes';
 import { RegistryService } from './services/registry.service';
+import { createCertificateRoutes } from './routes/certificates.routes';
+import { CorrectionService } from './services/correction.service';
 
 /**
  * Crée et configure l'application Express.
@@ -124,6 +126,8 @@ export function createApp() {
   app.use('/api/dashboard', createDashboardRoutes(dashboardController));
   // Civil registrars: legal validation of the certificates of their territory or city.
   app.use('/api/registry', createRegistryRoutes(new RegistryService(db, pdfService), pdfService));
+  // Clinics: acts refused by the registrar, corrected and sent back, or cancelled.
+  app.use('/api/certificates', createCertificateRoutes(new CorrectionService(db, pdfService)));
 
   // ── Middleware d'erreur (doit être en dernier) ────────────────────────────
   app.use(notFoundMiddleware);
