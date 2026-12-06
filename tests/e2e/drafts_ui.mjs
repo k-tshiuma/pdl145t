@@ -3,17 +3,21 @@
 // Prerequisites: login service :3003, Births API :3001, and the Births production build served
 // by `npx vite preview --port 4173` in births/frontend.
 // Run from the repository root:  node tests/e2e/drafts_ui.mjs
+// Against the local test server (ADMIN_USER and ADMIN_PASSWORD: a super administrator there):
+//   BIRTHS_URL=https://births.bcs.localhost:9443 ADMIN_URL=https://admin.bcs.localhost:9443 node tests/e2e/drafts_ui.mjs
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
+import { apiClient } from './browser_api.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const require = createRequire(resolve(ROOT, '.claude/skills/run-pdl145t/package.json'));
 const { chromium } = require('playwright-core');
 const BASE = process.env.BIRTHS_URL ?? 'http://localhost:4173';
-const AUTH = 'http://127.0.0.1:3003/api';
-const API = 'http://127.0.0.1:3001/api';
+const ADMIN = process.env.ADMIN_URL ?? 'http://127.0.0.1:3003';  // Administration and login API
+const ADMIN_USER = process.env.ADMIN_USER ?? 'admin.national.test';  // a super administrator
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD ?? 'Test1234!';
 
 const results = [];
 const check = (name, ok, detail = '') => {
@@ -21,12 +25,6 @@ const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${!ok && detail ? `  (${detail})` : ''}`);
 };
 const letters = (n) => Array.from({ length: n }, () => 'abcdefghijklmnopqrstuvwxyz'[Math.floor(Math.random() * 26)]).join('');
-const json = async (url, body, token) => {
-  const r = await fetch(url, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
-  return r.json();
-};
-const login = async (username, password) => (await json(`${AUTH}/auth/login`, { username, password })).data.accessToken;
 
 function nowWithOffset(hoursAgo = 0) {
   const d = new Date(Date.now() - hoursAgo * 3_600_000);
@@ -42,21 +40,25 @@ const draft = (first) => ({
   vaccines: { hepatitis_b_administered: true, bcg_administered: true },
 });
 
+const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL ?? 'msedge', headless: true });
+const adminApi = await apiClient(browser, ADMIN);
+const birthsApi = await apiClient(browser, BASE);
+const login = async (username, password) => (await adminApi('/api/auth/login', { username, password })).data.accessToken;
+
 // ── A maid (created through the admin API) registers two drafts ───────────────────
-const admin = await login('admin.national.test', 'Test1234!');
-const clinics = (await json(`${API.replace('3001', '3003')}/admin/clinics?q=Kinshasa`, null, admin)).data.data;
+const admin = await login(ADMIN_USER, ADMIN_PASSWORD);
+const clinics = (await adminApi('/api/admin/clinics?q=Kinshasa', null, admin)).data.data;
 const maidName = `e2e.maid.${letters(6)}`;
-const created = await json(`${AUTH}/admin/staff`, { first_name: 'Aimée', last_name: 'Test', national_id: `NIN-${maidName}`,
+const created = await adminApi('/api/admin/staff', { first_name: 'Aimée', last_name: 'Test', national_id: `NIN-${maidName}`,
   service_number: `SRV-${maidName}`, category: 'MAID', username: maidName, clinic_id: clinics[0].id }, admin);
 const maidPassword = 'Maid-password-2026';
-await json(`${AUTH}/auth/change-password`, { username: maidName, currentPassword: created.oneTimePassword, newPassword: maidPassword });
+await adminApi('/api/auth/change-password', { username: maidName, currentPassword: created.oneTimePassword, newPassword: maidPassword });
 const maid = await login(maidName, maidPassword);
 const toConfirm = `Jean${letters(5)}`;
 const toReject = `Paul${letters(5)}`;
-const synced = (await json(`${API}/births/sync`, { records: [draft(toConfirm), draft(toReject)] }, maid)).data.results;
+const synced = (await birthsApi('/api/births/sync', { records: [draft(toConfirm), draft(toReject)] }, maid)).data.results;
 check('maid registered two drafts', synced.every((r) => r.status === 'saved_as_draft'), JSON.stringify(synced));
 
-const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL ?? 'msedge', headless: true });
 const errors = [];
 try {
   // ── The maid has no confirmation screen ────────────────────────────────────────

@@ -4,6 +4,8 @@
 // Prerequisites: services on 3001/3002/3003, built frontends, proxy started with
 // deploy/proxy/start_proxy.sh (default https://*.bcs.localhost:8443, self-signed certificate).
 // Run from the repository root:  node tests/e2e/phase6_proxy.mjs
+// Against the local test server (ADMIN_USER and ADMIN_PASSWORD: a super administrator there):
+//   BCS_HTTPS_PORT=9443 node tests/e2e/phase6_proxy.mjs
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -14,15 +16,17 @@ const require = createRequire(resolve(ROOT, '.claude/skills/run-pdl145t/package.
 const { chromium } = require('playwright-core');
 const PORT = process.env.BCS_HTTPS_PORT ?? '8443';
 const DOMAIN = process.env.BCS_DOMAIN ?? 'bcs.localhost';
+const ADMIN_USER = process.env.ADMIN_USER ?? 'admin.national.test';  // a super administrator
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD ?? 'Test1234!';
 const SHOTS = resolve(ROOT, '.run-logs/shots');
 mkdirSync(SHOTS, { recursive: true });
 
 const apps = [
-  { name: 'births', user: 'agent.test', userField: 'input[placeholder="ex: agent.test"]', ready: 'Tableau De Bord',
-    tokenKey: 'pdl145t-auth', api: '/api/dashboard/stats' },
-  { name: 'stats', user: 'admin.national.test', userField: 'input[type="text"]', ready: 'Tableau de bord de surveillance',
+  { name: 'births', user: 'agent.test', password: 'Test1234!', userField: 'input[placeholder="ex: agent.test"]', ready: 'Tableau De Bord',
+    tokenKey: 'pdl145t-auth', api: '/api/dashboard/stats', unlock: true },
+  { name: 'stats', user: ADMIN_USER, password: ADMIN_PASSWORD, userField: 'input[type="text"]', ready: 'Tableau de bord de surveillance',
     tokenKey: 'token', api: '/api/stats/kpi' },
-  { name: 'admin', user: 'admin.national.test', userField: 'input[autocomplete="username"]', ready: 'Centres de santé',
+  { name: 'admin', user: ADMIN_USER, password: ADMIN_PASSWORD, userField: 'input[autocomplete="username"]', ready: 'Centres de santé',
     tokenKey: 'bcs-admin-auth', api: '/api/admin/me' },
 ];
 
@@ -43,7 +47,7 @@ try {
     try {
       await page.goto(`${base}/`);
       await page.fill(app.userField, app.user);
-      await page.fill('input[type="password"]', 'Test1234!');
+      await page.fill('input[type="password"]', app.password);
       await page.click('button[type="submit"]');
       await page.getByText(app.ready).first().waitFor({ timeout: 20000 });
       check(`${app.name}: signs in at ${base}`, true);
@@ -61,6 +65,11 @@ try {
       }, app.tokenKey);
       const renewed = page.waitForResponse((r) => r.url().endsWith('/api/auth/refresh'), { timeout: 20000 });
       await page.reload();
+      if (app.unlock) {  // Births asks for the password after a reload (offline store, Phase 7)
+        await page.getByRole('heading', { name: 'Déverrouiller' }).waitFor({ timeout: 20000 });
+        await page.fill('input[type="password"]', app.password);
+        await page.getByRole('button', { name: 'Déverrouiller' }).click();
+      }
       const r = await renewed;
       check(`${app.name}: expired token renewed through the proxy`, r.status() === 200, `HTTP ${r.status()}`);
       await page.getByText(app.ready).first().waitFor({ timeout: 20000 });

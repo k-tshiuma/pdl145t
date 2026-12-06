@@ -5,6 +5,8 @@
 // Admin UI :5175. Uses playwright-core from the run-pdl145t skill (cd .claude/skills/run-pdl145t && npm install).
 //
 // Run from the repository root:  node tests/e2e/phase4_admin_ui.mjs
+// Against the local test server (ADMIN_USER and ADMIN_PASSWORD: a super administrator there):
+//   ADMIN_URL=https://admin.bcs.localhost:9443 BIRTHS_URL=https://births.bcs.localhost:9443 node tests/e2e/phase4_admin_ui.mjs
 // Screenshots: .run-logs/shots/phase4-*.png
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -17,6 +19,10 @@ const { chromium } = require('playwright-core');
 
 const SHOTS = resolve(ROOT, '.run-logs/shots');
 mkdirSync(SHOTS, { recursive: true });
+const ADMIN = process.env.ADMIN_URL ?? 'http://localhost:5175';
+const BIRTHS = process.env.BIRTHS_URL ?? 'http://localhost:5173';
+const ADMIN_USER = process.env.ADMIN_USER ?? 'admin.national.test';  // a super administrator
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD ?? 'Test1234!';
 const suffix = Date.now().toString(36);
 const clinicName = `E2E Centre Goma ${suffix}`;
 const nurse = `e2e.nurse.${suffix}`;
@@ -40,12 +46,12 @@ const shot = (page, name) => page.screenshot({ path: resolve(SHOTS, `phase4-${na
 try {
   // ── Admin signs in ────────────────────────────────────────────────────────────
   const admin = await newPage();
-  await admin.goto('http://localhost:5175/login');
-  await admin.getByLabel("Nom d'utilisateur").fill('admin.national.test');
-  await admin.getByLabel('Mot de passe').fill('Test1234!');
+  await admin.goto(`${ADMIN}/login`);
+  await admin.getByLabel("Nom d'utilisateur").fill(ADMIN_USER);
+  await admin.getByLabel('Mot de passe').fill(ADMIN_PASSWORD);
   await admin.getByRole('button', { name: 'Se connecter' }).click();
   await admin.waitForURL('**/clinics');
-  await admin.getByText('Centre de Santé de Référence Kinshasa').first().waitFor();
+  await admin.getByRole('row').nth(1).waitFor();  // a header row, then at least one clinic
   check('super admin signs in and sees the clinics', true);
   await shot(admin, '1-clinics');
 
@@ -82,7 +88,7 @@ try {
 
   // ── Nurse signs into Births and must change the password ─────────────────────
   const births = await newPage();
-  await births.goto('http://localhost:5173/login');
+  await births.goto(`${BIRTHS}/login`);
   await births.getByPlaceholder('ex: agent.test').fill(nurse);
   await births.getByLabel('Mot de passe').fill(oneTime);
   await births.getByRole('button', { name: 'Se connecter' }).click();
