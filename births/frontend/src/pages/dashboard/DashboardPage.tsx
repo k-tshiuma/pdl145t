@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../stores/auth.store';
 import { Button } from '../../components/ui/Button';
-import { Baby, Users, FileText, BarChart3, Plus, ClipboardCheck, UserCheck } from 'lucide-react';
+import { Baby, Users, FileText, BarChart3, Plus, ClipboardCheck, UserCheck, XCircle } from 'lucide-react';
 import api from '../../services/api';
 
 /**
@@ -43,10 +43,12 @@ export function DashboardPage() {
   const canConfirm = user?.roleName === 'DOCTOR' || user?.roleName === 'NURSE';
   const [draftCount, setDraftCount] = useState<number | null>(null);
   const [reviewCount, setReviewCount] = useState<number | null>(null);
+  const [refusedCount, setRefusedCount] = useState<number | null>(null);
   useEffect(() => {
     if (!canConfirm) return;
     api.get('/births/drafts').then((r) => setDraftCount(r.data.data.length)).catch(() => setDraftCount(null));
     api.get('/parents/reviews').then((r) => setReviewCount(r.data.data.length)).catch(() => setReviewCount(null));
+    api.get('/certificates/refused').then((r) => setRefusedCount(r.data.data.length)).catch(() => setRefusedCount(null));
   }, [canConfirm]);
 
   return (
@@ -95,6 +97,18 @@ export function DashboardPage() {
             >
               <UserCheck className="w-5 h-5" />
               Doublons possibles{reviewCount !== null ? ` (${reviewCount})` : ''}
+            </Button>
+          )}
+          {canConfirm && (
+            <Button
+              variant="secondary"
+              fullWidth
+              onClick={() => navigate('/births/refused')}
+              className="gap-2 mt-3"
+              data-testid="refused-link"
+            >
+              <XCircle className="w-5 h-5" />
+              Actes refusés par l'état civil{refusedCount !== null ? ` (${refusedCount})` : ''}
             </Button>
           )}
         </div>
