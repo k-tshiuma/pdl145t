@@ -9,8 +9,8 @@
 #   --domain D       apps at births.D, stats.D and admin.D (required the first time)
 #   --cert F --key K TLS certificate (full chain) and key; default: Let's Encrypt if set up
 #                    with enable_letsencrypt.sh, otherwise a self-signed placeholder
-#   --timezone TZ    server time zone, used for registration and issue dates on certificates
-#                    (default Africa/Kinshasa; kept on upgrade)
+#   --timezone TZ    server time zone, for logs and job times (certificates use each
+#                    clinic's own zone; default Africa/Kinshasa; kept on upgrade)
 #   --ssh-port N     SSH port the firewall keeps open (default 22; check before changing!)
 #   --no-firewall    leave the firewall alone (test containers)
 #

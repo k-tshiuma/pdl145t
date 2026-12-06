@@ -53,6 +53,7 @@ export interface Clinic {
   email: string | null;
   phone: string | null;
   director_name: string | null;
+  timezone: 'Africa/Kinshasa' | 'Africa/Lubumbashi';
   latitude: number | null;
   longitude: number | null;
   area_id: string;

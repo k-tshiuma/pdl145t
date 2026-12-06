@@ -16,7 +16,7 @@ router = APIRouter(prefix="/api/admin/clinics", tags=["clinics"])
 
 _SELECT = """
     SELECT c.id, c.name, c.code, c.status, c.address, c.email, c.phone, c.director_name,
-           c.latitude, c.longitude, c.area_id, scope_ar.name AS area_name, scope_ar.kind AS area_kind,
+           c.latitude, c.longitude, c.timezone, c.area_id, scope_ar.name AS area_name, scope_ar.kind AS area_kind,
            scope_ar.province_id, p.name AS province_name, c.created_at, c.updated_at,
            (SELECT count(*) FROM personnel.staff_assignments a
             WHERE a.clinic_id = c.id AND a.ends_on IS NULL) AS staff_count
@@ -24,7 +24,9 @@ _SELECT = """
     JOIN clinics.areas scope_ar ON scope_ar.id = c.area_id
     JOIN clinics.provinces p ON p.id = scope_ar.province_id
 """
-_FIELDS = ("name", "code", "area_id", "address", "email", "phone", "director_name", "latitude", "longitude")
+_FIELDS = ("name", "code", "area_id", "address", "email", "phone", "director_name", "latitude", "longitude", "timezone")
+# The DRC's two time zones. Left empty, a clinic takes its province's (database trigger).
+TimeZone = Literal["Africa/Kinshasa", "Africa/Lubumbashi"]
 
 
 class ClinicIn(Body):
@@ -37,6 +39,7 @@ class ClinicIn(Body):
     director_name: Optional[str] = Field(None, max_length=150)
     latitude: Optional[float] = Field(None, ge=-90, le=90)
     longitude: Optional[float] = Field(None, ge=-180, le=180)
+    timezone: Optional[TimeZone] = None
 
 
 class ClinicPatch(ClinicIn):
@@ -111,6 +114,8 @@ def update_clinic(clinic_id: UUID, body: ClinicPatch, p: Principal = Depends(EDI
         before = _load(conn, p, clinic_id)
         if "area_id" in changes:
             _check_area(conn, p, changes["area_id"])
+            # Moved without a chosen zone: take the new province's (NULL is filled by the trigger).
+            changes.setdefault("timezone", None)
         if changes:
             sets = ", ".join(f"{k} = :{k}" for k in changes)
             conn.execute(text(f"UPDATE clinics.clinics SET {sets}, updated_at = now() WHERE id = :id"),

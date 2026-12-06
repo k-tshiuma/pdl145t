@@ -97,6 +97,21 @@ def test_clinic_in_use_cannot_be_deleted(admin_client, owner):
     assert r.status_code == 409 and "Désactivez" in r.json()["error"]["message"]
 
 
+def test_clinic_time_zone_follows_province_unless_chosen(admin_client):
+    sup = admin_client("SUPER_ADMIN")
+    bukavu = sup.post("/api/admin/clinics", json=clinic_payload("PYTEST Fuseau", "v-bukavu")).json()["data"]
+    assert bukavu["timezone"] == "Africa/Lubumbashi"  # Sud-Kivu: UTC+2
+    chosen = sup.post("/api/admin/clinics", json=clinic_payload("PYTEST Fuseau choisi", "v-bukavu",
+                                                                 timezone="Africa/Kinshasa")).json()["data"]
+    assert chosen["timezone"] == "Africa/Kinshasa"
+    # Moved to Kinshasa without choosing a zone: the new province's zone.
+    moved = sup.patch(f"/api/admin/clinics/{bukavu['id']}", json={"area_id": "ks01c1"}).json()["data"]
+    assert moved["timezone"] == "Africa/Kinshasa"
+    assert sup.patch(f"/api/admin/clinics/{bukavu['id']}", json={"timezone": "Africa/Lubumbashi"}).json()["data"]["timezone"] \
+        == "Africa/Lubumbashi"
+    assert sup.post("/api/admin/clinics", json=clinic_payload(timezone="Europe/Paris")).status_code == 400
+
+
 def test_unknown_fields_and_bad_area_rejected(admin_client):
     sup = admin_client("SUPER_ADMIN")
     assert sup.post("/api/admin/clinics", json={**clinic_payload(), "status": "ACTIVE"}).status_code == 400
