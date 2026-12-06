@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { MapContainer, TileLayer, GeoJSON } from 'react-leaflet';
+import { MapContainer, TileLayer, GeoJSON, useMap } from 'react-leaflet';
+import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
 /** Registered population per territory, from /api/stats/map/territories. */
@@ -19,6 +20,18 @@ export interface TerritoryStat {
 const CLASSES = ['#DBEAFE', '#93C5FD', '#3B82F6', '#0B3056'];
 const NO_DATA = '#E2E8F0';
 const SELECTED = '#D97706';
+
+const CENTER: [number, number] = [-4.0383, 21.7587];
+
+/** Zooms onto the selected province or territory, and back out to the whole country. */
+function FitToSelection({ feature }: { feature: any }) {
+  const map = useMap();
+  useEffect(() => {
+    if (feature) map.fitBounds(L.geoJSON(feature).getBounds(), { padding: [20, 20], maxZoom: 9 });
+    else map.setView(CENTER, 5);
+  }, [feature, map]);
+  return null;
+}
 
 /** Colour classes relative to the busiest territory, so small pilot numbers still show contrast. */
 function classOf(population: number, max: number) {
@@ -46,6 +59,18 @@ export default function MapRDC({ data, selectedProvince, selectedTerritory, onSe
   }, []);
 
   const byPcode = useMemo(() => new Map(data.map((d) => [d.pcode, d])), [data]);
+  // Province outlines carry the province P-code: the first four characters of its territories'.
+  const provincePcode = useMemo(
+    () => data.find((d) => d.province_id === selectedProvince)?.pcode.slice(0, 4) ?? '',
+    [data, selectedProvince]);
+  const focus = useMemo(() => {
+    if (selectedTerritory && territories) {
+      const pcode = data.find((d) => d.area_id === selectedTerritory)?.pcode;
+      const f = territories.features.find((t: any) => t.properties.pcode === pcode);
+      if (f) return f;
+    }
+    return (provincePcode && outlines?.features.find((f: any) => f.properties.pcode === provincePcode)) || null;
+  }, [selectedTerritory, provincePcode, territories, outlines, data]);
   const max = useMemo(() => Math.max(0, ...data.map((d) => d.population)), [data]);
 
   const style = (feature: any) => {
@@ -55,7 +80,7 @@ export default function MapRDC({ data, selectedProvince, selectedTerritory, onSe
     const cls = classOf(stat?.population ?? 0, max);
     return {
       fillColor: isSelected ? SELECTED : cls < 0 ? NO_DATA : CLASSES[cls],
-      fillOpacity: isSelected ? 0.9 : inFocus ? 0.75 : 0.25,
+      fillOpacity: isSelected ? 0.9 : inFocus ? 0.75 : 0.15,
       color: '#FFFFFF',
       weight: isSelected ? 2 : 0.6,
     };
@@ -78,11 +103,10 @@ export default function MapRDC({ data, selectedProvince, selectedTerritory, onSe
 
   // GeoJSON layers do not restyle on prop changes; a new key redraws them.
   const layerKey = `${selectedProvince}|${selectedTerritory}|${max}|${data.length}`;
-  const center: [number, number] = [-4.0383, 21.7587];
 
   return (
     <div className="w-full h-full relative z-0">
-      <MapContainer center={center} zoom={5} style={{ height: '100%', width: '100%', borderRadius: '0.5rem' }}>
+      <MapContainer center={CENTER} zoom={5} style={{ height: '100%', width: '100%', borderRadius: '0.5rem' }}>
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> · Limites : <a href="https://data.humdata.org/dataset/cod-ab-cod">OCHA COD-AB</a> (CC BY-IGO)'
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -91,8 +115,11 @@ export default function MapRDC({ data, selectedProvince, selectedTerritory, onSe
           referrerPolicy="strict-origin-when-cross-origin"
         />
         {territories && <GeoJSON key={layerKey} data={territories} style={style} onEachFeature={onEachFeature} />}
-        {outlines && <GeoJSON key="provinces" data={outlines} interactive={false}
-                              style={() => ({ fill: false, color: '#0B3056', weight: 1.4, opacity: 0.8 })} />}
+        {outlines && <GeoJSON key={`provinces|${provincePcode}`} data={outlines} interactive={false}
+                              style={(f: any) => f.properties.pcode === provincePcode
+                                ? { fill: false, color: SELECTED, weight: 3.5, opacity: 1 }
+                                : { fill: false, color: '#0B3056', weight: 1.4, opacity: 0.8 }} />}
+        <FitToSelection feature={focus} />
       </MapContainer>
 
       {territories && (
