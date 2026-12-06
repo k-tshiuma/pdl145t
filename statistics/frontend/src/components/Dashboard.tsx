@@ -120,7 +120,7 @@ export default function Dashboard() {
 
         <div className="mt-auto">
           <div className="bg-gray-50 border border-pdl-border rounded p-4 text-xs space-y-2">
-            <p><strong>Base :</strong> pdl145t.db</p>
+            <p><strong>Base :</strong> Registre central des naissances</p>
             <p><strong>Source :</strong> Données Centres de Santé</p>
           </div>
         </div>

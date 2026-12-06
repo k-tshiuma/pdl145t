@@ -85,7 +85,10 @@ export default function MapRDC({ data, selectedProvince, selectedTerritory, onSe
       <MapContainer center={center} zoom={5} style={{ height: '100%', width: '100%', borderRadius: '0.5rem' }}>
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> · Limites : <a href="https://data.humdata.org/dataset/cod-ab-cod">OCHA COD-AB</a> (CC BY-IGO)'
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+          // OSM's tile policy requires a Referer, which the site-wide Referrer-Policy (same-origin)
+          // withholds; the tiles alone send the origin (no path), as browsers do by default.
+          referrerPolicy="strict-origin-when-cross-origin"
         />
         {territories && <GeoJSON key={layerKey} data={territories} style={style} onEachFeature={onEachFeature} />}
         {outlines && <GeoJSON key="provinces" data={outlines} interactive={false}
