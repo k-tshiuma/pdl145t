@@ -8,7 +8,8 @@ const BASE_URL = import.meta.env.VITE_API_URL ?? '/api';
 
 interface Verification {
   verdict: 'valid' | 'revoked';
-  certificate: { id: string; number: string | null; status: string; legal_status: string; issued_at: string | null };
+  certificate: { id: string; number: string | null; status: string; legal_status: string; issued_at: string | null;
+                 validated_at?: string | null };
   child: { first_names: string; last_name: string; post_names: string | null; gender: string | null; birth_date: string; system_id: string | null };
   clinic: { name: string | null; location: string | null };
   checked_at: string;
@@ -22,6 +23,7 @@ const LEGAL: Record<string, string> = {
   PRE_REGISTRATION: "Pré-enregistrement — pas encore validé par l'officier d'état civil",
   SUBMITTED: "Transmis à l'officier d'état civil",
   LEGALLY_VALIDATED: "Validé par l'officier d'état civil",
+  REFUSED: "Refusé par l'officier d'état civil — à régulariser auprès du centre de santé",
 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -95,7 +97,11 @@ export function VerifyPage() {
             <dt className="text-on-surface-variant">Centre de santé</dt>
             <dd>{d.clinic.name ?? '—'}{d.clinic.location ? <span className="block text-body-sm text-on-surface-variant">{d.clinic.location}</span> : null}</dd>
             <dt className="text-on-surface-variant">Émis le</dt><dd>{d.certificate.issued_at ? new Date(d.certificate.issued_at).toLocaleDateString('fr-FR') : '—'}</dd>
-            <dt className="text-on-surface-variant">Statut légal</dt><dd>{LEGAL[d.certificate.legal_status] ?? d.certificate.legal_status}</dd>
+            <dt className="text-on-surface-variant">Statut légal</dt>
+            <dd data-testid="verify-legal-status">
+              {LEGAL[d.certificate.legal_status] ?? d.certificate.legal_status}
+              {d.certificate.validated_at ? ` le ${new Date(d.certificate.validated_at).toLocaleDateString('fr-FR')}` : ''}
+            </dd>
           </dl>
         )}
 

@@ -10,7 +10,14 @@ import { DraftsPage } from './pages/births/DraftsPage';
 import { ParentReviewPage } from './pages/parents/ParentReviewPage';
 import { VerifyPage } from './pages/verify/VerifyPage';
 import { UnlockScreen } from './pages/login/UnlockScreen';
+import { RegistryPage } from './pages/registry/RegistryPage';
 import { useOfflineStore } from './offline/sync';
+
+/** Clinic staff land on the dashboard; civil registrars on the acts to validate. */
+function HomePage() {
+  const role = useAuthStore((s) => s.user?.roleName);
+  return role === 'CIVIL_REGISTRAR' ? <Navigate to="/registre" replace /> : <DashboardPage />;
+}
 
 /**
  * Route protégée — redirige vers /login si non authentifié.
@@ -46,7 +53,8 @@ export function App() {
             </ProtectedRoute>
           }
         >
-          <Route path="/" element={<DashboardPage />} />
+          <Route path="/" element={<HomePage />} />
+          <Route path="/registre" element={<RegistryPage />} />
           <Route path="/births/new" element={<BirthWorkflowPage />} />
           <Route path="/sync" element={<SyncPage />} />
           <Route path="/births/drafts" element={<DraftsPage />} />

@@ -33,6 +33,7 @@ export function createPublicRoutes(): Router {
         .where('bc.id', id)
         .first(
           'bc.id', 'bc.certificate_number', 'bc.status', 'bc.legal_status', 'bc.issued_at',
+          'bc.validated_at', 'bc.rejection_reason',
           'b.status as birth_status', 'c.first_names', 'c.last_name', 'c.post_names', 'c.gender',
           'c.birth_datetime', 'c.system_id', 'cl.name as clinic_name', 'cl.area_name', 'cl.area_kind', 'cl.province_name',
         ) : null;
@@ -58,8 +59,11 @@ export function createPublicRoutes(): Router {
         data: {
           verdict: revoked ? 'revoked' : 'valid',
           certificate: {
-            id: row.id, number: row.certificate_number, status: row.status, legal_status: row.legal_status,
+            id: row.id, number: row.certificate_number, status: row.status,
+            // A registrar's refusal is shown as such; its reason stays private.
+            legal_status: row.legal_status === 'PRE_REGISTRATION' && row.rejection_reason ? 'REFUSED' : row.legal_status,
             issued_at: row.issued_at,
+            validated_at: row.legal_status === 'LEGALLY_VALIDATED' ? row.validated_at : null,
           },
           child: {
             first_names: row.first_names, last_name: row.last_name, post_names: row.post_names,

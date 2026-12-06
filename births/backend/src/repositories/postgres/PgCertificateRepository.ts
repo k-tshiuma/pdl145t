@@ -34,7 +34,8 @@ export class PgCertificateRepository implements ICertificateRepository {
     await this.db('birth_certificates').where({ id }).update({
       pdf_path: pdfPath,
       pdf_hash: pdfHash,
-      status: 'PENDING_VALIDATION',
+      // Generated, waiting for the civil registrar; a reissue after validation stays CERTIFIED.
+      status: this.db.raw("CASE WHEN status = 'CERTIFIED' THEN status ELSE 'PENDING_VALIDATION' END"),
       updated_at: new Date().toISOString(),
     });
     return (await this.findById(id))!;
