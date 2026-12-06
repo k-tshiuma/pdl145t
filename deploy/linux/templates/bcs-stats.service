@@ -2,6 +2,8 @@
 Description=BCS Statistics API (127.0.0.1:3002)
 After=network-online.target docker.service
 Wants=network-online.target
+# A crash sends an alert (bcs-alert@); the restart that follows sends "recovered".
+OnFailure=bcs-alert@%N.service
 
 [Service]
 User=bcs
@@ -9,6 +11,8 @@ Group=bcs
 WorkingDirectory=${BCS_ROOT}/statistics/backend
 ExecStart=${BCS_ROOT}/statistics/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 3002 --proxy-headers --forwarded-allow-ips 127.0.0.1
 Environment=PYTHONDONTWRITEBYTECODE=1
+# "+": as root, outside the sandbox, so alert.py can keep its state (never fails the start).
+ExecStartPost=-+${BCS_ROOT}/database/.venv/bin/python ${BCS_ROOT}/database/ops/alert.py ok %N
 Restart=always
 RestartSec=5
 NoNewPrivileges=true

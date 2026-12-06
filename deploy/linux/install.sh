@@ -12,6 +12,9 @@
 #   --timezone TZ    server time zone, for logs and job times (certificates use each
 #                    clinic's own zone; default Africa/Kinshasa; kept on upgrade)
 #   --ssh-port N     SSH port the firewall keeps open (default 22; check before changing!)
+#   --public-port N  HTTPS port users reach the server on, when not 443 (e.g. a local test
+#                    server behind a port mapping): used in links and certificate QR codes
+#   --alert-email A  where failure alerts go (SMTP account: BCS_SMTP_* in deploy/.env)
 #   --no-firewall    leave the firewall alone (test containers)
 #
 # What it does: system packages and Node.js; a `bcs` system user; the release copied to
@@ -23,7 +26,7 @@ set -euo pipefail
 
 SRC=$(cd "$(dirname "$0")/../.." && pwd)
 DEST=/opt/bcs
-DOMAIN="" CERT="" KEY="" FIREWALL=1 SSH_PORT=22 TIMEZONE=""
+DOMAIN="" CERT="" KEY="" FIREWALL=1 SSH_PORT=22 TIMEZONE="" PUBLIC_PORT="" ALERT_EMAIL=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --domain) DOMAIN=$2; shift 2 ;;
@@ -31,6 +34,8 @@ while [ $# -gt 0 ]; do
     --key) KEY=$2; shift 2 ;;
     --ssh-port) SSH_PORT=$2; shift 2 ;;
     --timezone) TIMEZONE=$2; shift 2 ;;
+    --public-port) PUBLIC_PORT=$2; shift 2 ;;
+    --alert-email) ALERT_EMAIL=$2; shift 2 ;;
     --no-firewall) FIREWALL=0; shift ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
@@ -75,7 +80,7 @@ mkdir -p "$DEST"
 rsync -a --delete \
   --exclude '/deploy/.env' --exclude '/deploy/keys/' --exclude '/births/backend/.env' \
   --exclude '/births/backend/data/' --exclude '/births/backend/logs/' \
-  --exclude '.venv/' --exclude 'node_modules/' \
+  --exclude '/.run-logs/' --exclude '.venv/' --exclude 'node_modules/' \
   "$SRC/" "$DEST/"
 mkdir -p "$DEST/deploy/keys" "$DEST/births/backend/data/certificates" "$DEST/births/backend/logs"
 
@@ -94,10 +99,21 @@ BCS_HTTPS_PORT=443
 BCS_BACKUP_DIR=/var/backups/bcs
 # Off-machine copy after each backup (see docs/golive-linux.md), e.g.:
 # BCS_BACKUP_COPY_CMD=/usr/local/bin/bcs-backup-copy
+# Failure alerts (database/ops/alert.py). Gmail: the sending account and an app password.
+# BCS_SMTP_HOST=smtp.gmail.com
+# BCS_SMTP_PORT=587
+# BCS_SMTP_USER=
+# BCS_SMTP_PASSWORD=
 EOF
   echo "generated database passwords in $ENV_FILE"
 fi
 set_setting BCS_DOMAIN "$DOMAIN"
+PUBLIC_PORT=${PUBLIC_PORT:-$(setting BCS_PUBLIC_PORT)}
+PUBLIC_PORT=${PUBLIC_PORT:-443}
+set_setting BCS_PUBLIC_PORT "$PUBLIC_PORT"
+# ":9443" in public links when users do not come in on 443.
+PORT_SUFFIX=$([ "$PUBLIC_PORT" = 443 ] || echo ":$PUBLIC_PORT")
+[ -z "$ALERT_EMAIL" ] || set_setting BCS_ALERT_EMAIL "$ALERT_EMAIL"
 
 step "time zone"
 TIMEZONE=${TIMEZONE:-$(setting BCS_TIMEZONE)}
@@ -134,11 +150,11 @@ PORT=3001
 NODE_ENV=production
 DATABASE_URL=postgresql://bcs_births:$(setting BCS_BIRTHS_PASSWORD)@127.0.0.1:$(setting BCS_PG_PORT)/bcs
 JWT_PUBLIC_KEY_PATH=$DEST/deploy/keys/jwt_public.pem
-ALLOWED_ORIGINS=https://births.$DOMAIN
+ALLOWED_ORIGINS=https://births.$DOMAIN$PORT_SUFFIX
 LOG_LEVEL=info
 LOG_FILE=./logs/pdl145t.log
 PDF_STORAGE_PATH=./data/certificates
-VERIFY_BASE_URL=https://births.$DOMAIN/verifier
+VERIFY_BASE_URL=https://births.$DOMAIN$PORT_SUFFIX/verifier
 EOF
 
 step "PostgreSQL"
@@ -173,9 +189,10 @@ chmod 750 "$DEST/deploy/keys"
 chmod 640 "$DEST/deploy/keys/jwt_private.pem"
 
 step "services and timers"
-export BCS_ROOT=$DEST BCS_DOMAIN=$DOMAIN BCS_CERT_FILE=$(setting BCS_CERT_FILE) BCS_CERT_KEY=$(setting BCS_CERT_KEY)
-VARS='${BCS_ROOT} ${BCS_DOMAIN} ${BCS_CERT_FILE} ${BCS_CERT_KEY}'
-for f in bcs-admin.service bcs-births.service bcs-stats.service bcs-job@.service \
+export BCS_ROOT=$DEST BCS_DOMAIN=$DOMAIN BCS_CERT_FILE=$(setting BCS_CERT_FILE) BCS_CERT_KEY=$(setting BCS_CERT_KEY) \
+       BCS_PORT_SUFFIX=$PORT_SUFFIX
+VARS='${BCS_ROOT} ${BCS_DOMAIN} ${BCS_CERT_FILE} ${BCS_CERT_KEY} ${BCS_PORT_SUFFIX}'
+for f in bcs-admin.service bcs-births.service bcs-stats.service bcs-job@.service bcs-alert@.service \
          bcs-backup.timer bcs-restore-check.timer bcs-healthcheck.timer; do
   envsubst "$VARS" < "$DEST/deploy/linux/templates/$f" > "/etc/systemd/system/$f"
 done
@@ -228,11 +245,13 @@ systemctl start bcs-job@healthcheck.service && journalctl -u bcs-job@healthcheck
 cat <<EOF
 
 BCS $(cat "$DEST/RELEASE") installed in $DEST.
-  https://births.$DOMAIN  https://stats.$DOMAIN  https://admin.$DOMAIN
+  https://births.$DOMAIN$PORT_SUFFIX  https://stats.$DOMAIN$PORT_SUFFIX  https://admin.$DOMAIN$PORT_SUFFIX
 Next steps (docs/golive-linux.md):
   - DNS: point births.$DOMAIN, stats.$DOMAIN and admin.$DOMAIN to this server.
   - First install: create the first super administrator:
       cd $DEST/admin/backend && sudo -u bcs .venv/bin/python scripts/create_super_admin.py --username ... --first-name ... --last-name ...
   - Real certificate: sudo $DEST/deploy/linux/enable_letsencrypt.sh --email you@example.cd
   - Off-machine backups: set BCS_BACKUP_COPY_CMD in $ENV_FILE.
+  - Alert e-mails: set BCS_ALERT_EMAIL, BCS_SMTP_USER and BCS_SMTP_PASSWORD in $ENV_FILE,
+    then test: sudo $DEST/database/.venv/bin/python $DEST/database/ops/alert.py test
 EOF

@@ -143,8 +143,21 @@ first: `sudo systemctl start bcs-job@backup`.
 | API logs | `journalctl -u bcs-births -f` (and `bcs-admin`, `bcs-stats`) |
 | Web logs | `/var/log/apache2/bcs-*.log` |
 
-A failed health check marks `bcs-job@healthcheck` as failed but alerts nobody: connect
-`systemctl --failed` (or the journal) to e-mail or a monitoring tool once one is chosen.
+### Alerts
+
+A failed job (backup, restore check, health check) or an API that systemd gives up
+restarting sends an e-mail (`database/ops/alert.py`, unit `bcs-alert@`), then one more when
+it works again; reminders every 6 hours (`BCS_ALERT_REPEAT_HOURS`) while it keeps failing.
+Every alert is also written to `/opt/bcs/.run-logs/ops/alerts.log`. Settings in
+`/opt/bcs/deploy/.env`: `BCS_ALERT_EMAIL` (or `install.sh --alert-email`), and the account
+that sends: `BCS_SMTP_USER`, `BCS_SMTP_PASSWORD` (Gmail: an app password), optionally
+`BCS_SMTP_HOST` / `BCS_SMTP_PORT` (default smtp.gmail.com:587, STARTTLS). Test:
+`sudo /opt/bcs/database/.venv/bin/python /opt/bcs/database/ops/alert.py test`.
+
+## Local test server
+
+Until there is a domain, the same installation runs on the development PC:
+`docs/local-server.md` (`deploy/local-server/server.sh`, `--public-port 9443`).
 
 ## Testing the procedure
 

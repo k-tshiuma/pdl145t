@@ -30,3 +30,6 @@ births/frontend/dist/
 # Local TLS certificates for the reverse proxy
 deploy/proxy/certs/
 births/backend/dist/
+
+# Local test server personal settings (e-mail, app password)
+deploy/local-server/local.env

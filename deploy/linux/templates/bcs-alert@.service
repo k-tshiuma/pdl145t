@@ -1,0 +1,10 @@
+# E-mail alert for a failed BCS job or service (database/ops/alert.py), started by the
+# OnFailure= of bcs-job@.service and the API services. %i: job or service name.
+[Unit]
+Description=BCS alert: %i failed
+
+[Service]
+Type=oneshot
+WorkingDirectory=${BCS_ROOT}
+ExecStart=${BCS_ROOT}/database/.venv/bin/python ${BCS_ROOT}/database/ops/alert.py failed %i
+Environment=PYTHONIOENCODING=utf-8 PYTHONDONTWRITEBYTECODE=1
