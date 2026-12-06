@@ -5,6 +5,8 @@
 // build served by `npx vite preview --port 4173` in births/frontend (the service worker
 // only runs in production builds; http://localhost counts as a secure context).
 // Run from the repository root:  node tests/e2e/phase7_offline.mjs
+// Against the local test server (needs a nurse agent.test at a Kinshasa clinic):
+//   BIRTHS_URL=https://births.bcs.localhost:9443 node tests/e2e/phase7_offline.mjs
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -113,9 +115,12 @@ try {
   check('certificate PDF downloadable from the Synchronisation page', (await download.path()) !== null);
   await page.screenshot({ path: resolve(SHOTS, 'phase7-synced.png') });
 
-  const token = await page.evaluate(() => JSON.parse(localStorage.getItem('pdl145t-auth')).state.accessToken);
-  const list = await page.request.get(`${BASE}/api/births?limit=100`, { headers: { Authorization: `Bearer ${token}` } });
-  const births = (await list.json()).data.data;
+  // Asked from the page, as the app does: Node cannot resolve *.localhost names (local server).
+  const births = await page.evaluate(async () => {
+    const token = JSON.parse(localStorage.getItem('pdl145t-auth')).state.accessToken;
+    const res = await fetch('/api/births?limit=100', { headers: { Authorization: `Bearer ${token}` } });
+    return (await res.json()).data.data;
+  });
   check('the birth is on the server', births.some((b) => b.status === 'VALIDATED'), `${births.length} births`);
 } catch (err) {
   check('flow completed', false, String(err).split('\n')[0]);
