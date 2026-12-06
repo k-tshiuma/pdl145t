@@ -47,10 +47,11 @@ const login = async (username, password) => (await adminApi('/api/auth/login', {
 
 // ── A maid (created through the admin API) registers two drafts ───────────────────
 const admin = await login(ADMIN_USER, ADMIN_PASSWORD);
-const clinics = (await adminApi('/api/admin/clinics?q=Kinshasa', null, admin)).data.data;
+// The maid works at the nurse's clinic, whose drafts the nurse confirms.
+const nurse = (await adminApi('/api/admin/staff?q=agent.test', null, admin)).data.data.find((s) => s.username === 'agent.test');
 const maidName = `e2e.maid.${letters(6)}`;
 const created = await adminApi('/api/admin/staff', { first_name: 'Aimée', last_name: 'Test', national_id: `NIN-${maidName}`,
-  service_number: `SRV-${maidName}`, category: 'MAID', username: maidName, clinic_id: clinics[0].id }, admin);
+  service_number: `SRV-${maidName}`, category: 'MAID', username: maidName, clinic_id: nurse.clinic_id }, admin);
 const maidPassword = 'Maid-password-2026';
 await adminApi('/api/auth/change-password', { username: maidName, currentPassword: created.oneTimePassword, newPassword: maidPassword });
 const maid = await login(maidName, maidPassword);
