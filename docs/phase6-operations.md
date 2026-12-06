@@ -149,15 +149,19 @@ validated by the civil registrar).
 
 ## Before going live
 
-- [ ] Real domain names and a certificate from a trusted authority; `BCS_DOMAIN`,
-      `BCS_HTTPS_PORT=443`, `BCS_CERT_FILE`, `BCS_CERT_KEY`; redirect port 80 to HTTPS.
-- [ ] Run the APIs and the proxy as services that restart on failure and at boot
-      (Windows: NSSM or similar; Linux: systemd).
-- [ ] Firewall: only 443 (and 80 for the redirect) open; PostgreSQL and the APIs stay local.
-- [ ] Register the scheduled tasks for the server's service account (done on this PC for the
-      signed-in user); copy backups to encrypted off-machine storage.
-- [ ] `VERIFY_BASE_URL` set to the public Births address, so printed QR codes open the
-      real verification page.
-- [ ] A current Apache release on the production server (XAMPP here has 2.4.48).
-- [ ] Map tiles come from OpenStreetMap over the internet; offline sites need another
-      tile source.
+Production will run on an Ubuntu 24.04 LTS server; the procedure is in
+`docs/golive-linux.md` (scripts in `deploy/linux/`).
+
+- [x] Services that restart on failure and at boot: systemd units (`install.sh`).
+- [x] Firewall: only SSH, 80 and 443 (`ufw`, `install.sh`); PostgreSQL and the APIs listen
+      on 127.0.0.1 only.
+- [x] Scheduled backup, restore check and health check: systemd timers (`install.sh`).
+- [x] A current Apache: Ubuntu's Apache with automatic security updates.
+- [x] `VERIFY_BASE_URL` derived from the domain by `install.sh`.
+- [x] First super administrator without test data: `seed_reference.py` and
+      `create_super_admin.py`.
+- [ ] Choose the domain; point `births.`, `stats.` and `admin.<domain>` to the server.
+- [ ] Run `enable_letsencrypt.sh` once DNS answers (free certificate, automatic renewal).
+- [ ] Choose the off-machine backup destination and set `BCS_BACKUP_COPY_CMD`.
+- [ ] Connect failed health checks to an alert (e-mail or monitoring).
+- [ ] Map tiles come from OpenStreetMap over the internet (kept, decided 2026-12-06).

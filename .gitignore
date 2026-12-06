@@ -29,3 +29,4 @@ births/frontend/dist/
 
 # Local TLS certificates for the reverse proxy
 deploy/proxy/certs/
+births/backend/dist/

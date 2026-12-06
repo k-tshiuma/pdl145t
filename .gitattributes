@@ -1,0 +1,4 @@
+# Files run or read on Linux servers keep Unix line endings on every checkout, including
+# Windows with core.autocrlf (a CR breaks "#!/usr/bin/env bash").
+*.sh                     text eol=lf
+deploy/linux/templates/* text eol=lf

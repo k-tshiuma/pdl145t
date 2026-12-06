@@ -1,0 +1,10 @@
+[Unit]
+Description=BCS health check, every 15 minutes
+
+[Timer]
+OnCalendar=*:0/15
+Persistent=true
+Unit=bcs-job@healthcheck.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,22 @@
+[Unit]
+Description=BCS Births API (127.0.0.1:3001)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+User=bcs
+Group=bcs
+WorkingDirectory=${BCS_ROOT}/births/backend
+ExecStart=/usr/local/bin/node dist/app.js
+Environment=NODE_ENV=production
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+# Certificate PDFs and the application log are the only things it writes.
+ReadWritePaths=${BCS_ROOT}/births/backend/data ${BCS_ROOT}/births/backend/logs
+
+[Install]
+WantedBy=multi-user.target

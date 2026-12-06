@@ -1,0 +1,10 @@
+[Unit]
+Description=BCS backup, daily at 02:00
+
+[Timer]
+OnCalendar=*-*-* 02:00
+Persistent=true
+Unit=bcs-job@backup.service
+
+[Install]
+WantedBy=timers.target

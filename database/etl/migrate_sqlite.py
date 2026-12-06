@@ -209,20 +209,8 @@ def insert(cur, table, row):
     )
 
 
-def reset_schemas():
-    ini = str(DATABASE_DIR / "alembic.ini")
-    for args in (["downgrade", "base"], ["upgrade", "head"]):
-        subprocess.run([sys.executable, "-m", "alembic", "-c", ini, *args], check=True, cwd=DATABASE_DIR)
-    bootstrap_roles.main()
-
-
-def migrate(src, pg):
-    counts = {}
-    cur = pg.cursor()
-    if cur.execute("SELECT count(*) FROM clinics.provinces").fetchone()[0]:
-        raise SystemExit("target schemas already hold data; rerun with --reset for a rehearsal")
-
-    # Geography
+def load_geography(cur):
+    """Provinces, territories and cities from etl/reference/ (also used for a new server)."""
     provinces = read_csv("provinces.csv")
     for p in provinces:
         insert(cur, "clinics.provinces", {"id": p["id"], "name": p["name"], "code": p["code"]})
@@ -236,8 +224,24 @@ def migrate(src, pg):
     if (REF / "area_pcodes.csv").exists():
         for row in read_csv("area_pcodes.csv"):
             cur.execute("UPDATE clinics.areas SET pcode = %s WHERE id = %s", (row["pcode"], row["area_id"]))
-    counts["clinics.provinces"] = len(provinces)
-    counts["clinics.areas"] = cur.execute("SELECT count(*) FROM clinics.areas").fetchone()[0]
+    return {"clinics.provinces": len(provinces),
+            "clinics.areas": cur.execute("SELECT count(*) FROM clinics.areas").fetchone()[0]}
+
+
+def reset_schemas():
+    ini = str(DATABASE_DIR / "alembic.ini")
+    for args in (["downgrade", "base"], ["upgrade", "head"]):
+        subprocess.run([sys.executable, "-m", "alembic", "-c", ini, *args], check=True, cwd=DATABASE_DIR)
+    bootstrap_roles.main()
+
+
+def migrate(src, pg):
+    counts = {}
+    cur = pg.cursor()
+    if cur.execute("SELECT count(*) FROM clinics.provinces").fetchone()[0]:
+        raise SystemExit("target schemas already hold data; rerun with --reset for a rehearsal")
+
+    counts.update(load_geography(cur))
 
     areas = area_map()
 
