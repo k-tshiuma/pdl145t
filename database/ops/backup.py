@@ -13,10 +13,13 @@ The backup folder holds personal data: keep it on an encrypted disk with restric
 Usage (from the repository root):
   database/.venv/Scripts/python database/ops/backup.py
 Settings (deploy/.env): BCS_BACKUP_DIR (default ../_backups/bcs next to the repository),
-BCS_PG_CONTAINER (default bcs-postgres).
+BCS_PG_CONTAINER (default bcs-postgres), BCS_BACKUP_COPY_CMD (optional: a command run after
+each backup to copy it off the machine; the backup folder is passed as its last argument,
+and the job exits with an error if the copy fails).
 """
 import hashlib
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -83,6 +86,15 @@ def main():
     sizes = ", ".join(f"{f} {(folder / f).stat().st_size / 1e6:.2f} MB" for f in ("bcs.dump", "globals.sql", "certificates.zip"))
     print(f"backup written: {folder} ({sizes})")
     prune()
+    copy_cmd = os.environ.get("BCS_BACKUP_COPY_CMD", "").strip()
+    if copy_cmd:
+        # Run through the system shell (the command comes from deploy/.env, owned by root);
+        # the folder is quoted for that shell.
+        arg = subprocess.list2cmdline([str(folder)]) if os.name == "nt" else shlex.quote(str(folder))
+        done = subprocess.run(f"{copy_cmd} {arg}", shell=True)
+        if done.returncode:
+            sys.exit(f"off-machine copy failed (exit {done.returncode}): {copy_cmd}")
+        print(f"copied off the machine: {copy_cmd}")
 
 
 if __name__ == "__main__":

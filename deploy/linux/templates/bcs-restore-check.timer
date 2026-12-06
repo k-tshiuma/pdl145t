@@ -1,0 +1,10 @@
+[Unit]
+Description=BCS restore check of the latest backup, Sundays at 03:00
+
+[Timer]
+OnCalendar=Sun *-*-* 03:00
+Persistent=true
+Unit=bcs-job@restore_check.service
+
+[Install]
+WantedBy=timers.target

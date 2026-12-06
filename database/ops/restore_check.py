@@ -38,7 +38,10 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--backup", type=Path, help="backup folder (default: the most recent)")
     args = ap.parse_args()
-    folder = args.backup or max(p for p in BACKUP_DIR.iterdir() if p.is_dir() and (p / "SHA256SUMS").exists())
+    backups = [p for p in BACKUP_DIR.iterdir() if p.is_dir() and (p / "SHA256SUMS").exists()] if BACKUP_DIR.exists() else []
+    if not args.backup and not backups:
+        sys.exit(f"no backup in {BACKUP_DIR} yet: run backup.py first")
+    folder = args.backup or max(backups)
     started, checks = time.time(), []
 
     def check(name, ok, detail=""):

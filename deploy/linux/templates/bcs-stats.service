@@ -1,0 +1,20 @@
+[Unit]
+Description=BCS Statistics API (127.0.0.1:3002)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+User=bcs
+Group=bcs
+WorkingDirectory=${BCS_ROOT}/statistics/backend
+ExecStart=${BCS_ROOT}/statistics/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 3002 --proxy-headers --forwarded-allow-ips 127.0.0.1
+Environment=PYTHONDONTWRITEBYTECODE=1
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
