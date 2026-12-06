@@ -209,11 +209,17 @@ def insert(cur, table, row):
     )
 
 
+# Provinces on UTC+1 (former Kinshasa, Bas-Congo, Bandundu, Équateur); the rest are UTC+2.
+# Same list as migration 0006, which set the zone on databases loaded before it.
+WEST_PROVINCES = {"KIN", "KOC", "KWA", "KWI", "MAI", "EQU", "MON", "NUB", "SUB", "TSU"}
+
+
 def load_geography(cur):
     """Provinces, territories and cities from etl/reference/ (also used for a new server)."""
     provinces = read_csv("provinces.csv")
     for p in provinces:
-        insert(cur, "clinics.provinces", {"id": p["id"], "name": p["name"], "code": p["code"]})
+        zone = "Africa/Kinshasa" if p["code"] in WEST_PROVINCES else "Africa/Lubumbashi"
+        insert(cur, "clinics.provinces", {"id": p["id"], "name": p["name"], "code": p["code"], "timezone": zone})
     for t in read_csv("territories.csv"):
         kind = "CITY" if t["id"] == "ks01c1" else "TERRITORY"  # Kinshasa is a city-province
         insert(cur, "clinics.areas", {"id": t["id"], "name": t["name"], "kind": kind, "province_id": t["province_id"]})

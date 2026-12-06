@@ -12,8 +12,13 @@ import type { Clinic } from '../types';
 
 interface ClinicForm {
   name: string; code: string; province_id: string; area_id: string; address: string;
-  phone: string; email: string; director_name: string;
+  phone: string; email: string; director_name: string; timezone: string;
 }
+
+const TIME_ZONES = [
+  { value: 'Africa/Kinshasa', label: 'Heure de Kinshasa (UTC+1)' },
+  { value: 'Africa/Lubumbashi', label: 'Heure de Lubumbashi (UTC+2)' },
+];
 
 function ClinicEditor({ clinic, onClose, onSaved }: { clinic: Clinic | null; onClose: () => void; onSaved: () => void }) {
   const { provinces, areas } = useGeo();
@@ -22,12 +27,17 @@ function ClinicEditor({ clinic, onClose, onSaved }: { clinic: Clinic | null; onC
     defaultValues: clinic ? {
       name: clinic.name, code: clinic.code ?? '', province_id: clinic.province_id, area_id: clinic.area_id,
       address: clinic.address ?? '', phone: clinic.phone ?? '', email: clinic.email ?? '', director_name: clinic.director_name ?? '',
-    } : {},
+      timezone: clinic.timezone,
+    } : { timezone: '' },
   });
   const provinceId = watch('province_id');
 
-  const onSubmit = async ({ province_id: _, ...values }: ClinicForm) => {
+  const onSubmit = async ({ province_id: _, timezone, ...rest }: ClinicForm) => {
     setError(null);
+    // Empty: the province's zone. A clinic moved elsewhere with its zone untouched takes the
+    // new province's zone too.
+    const moved = clinic && rest.area_id !== clinic.area_id && timezone === clinic.timezone;
+    const values = { ...rest, timezone: moved ? null : timezone || null };
     try {
       if (clinic) await api.patch(`/admin/clinics/${clinic.id}`, values);
       else await api.post('/admin/clinics', values);
@@ -56,6 +66,12 @@ function ClinicEditor({ clinic, onClose, onSaved }: { clinic: Clinic | null; onC
           <Input label="Téléphone" {...register('phone')} />
           <Input label="E-mail" type="email" {...register('email')} />
           <Input label="Directeur / directrice" {...register('director_name')} />
+          <Select label="Fuseau horaire" placeholder="Selon la province" options={TIME_ZONES}
+                  {...register('timezone')} />
+          <p className="md:col-span-2 text-sm text-on-surface-variant -mt-2">
+            Heure utilisée pour les dates d'enregistrement et d'émission des actes. Par défaut celle de la
+            province ; à changer seulement pour un centre qui suit l'heure de la zone voisine.
+          </p>
         </div>
         <div className="flex justify-end gap-3 pt-2">
           <Button type="button" variant="secondary" onClick={onClose}>Annuler</Button>
@@ -102,7 +118,7 @@ export function ClinicsPage() {
             <tr key={c.id} className="border-b border-outline-variant/50 last:border-0">
               <td className="py-3 pr-4"><p className="font-semibold text-ink">{c.name}</p><p className="text-on-surface-variant">{c.code}</p></td>
               <td className="py-3 pr-4">{c.area_name}{c.area_kind === 'CITY' && ' (ville)'}</td>
-              <td className="py-3 pr-4">{c.province_name}</td>
+              <td className="py-3 pr-4">{c.province_name}<p className="text-on-surface-variant">{c.timezone === 'Africa/Kinshasa' ? 'UTC+1' : 'UTC+2'}</p></td>
               <td className="py-3 pr-4">{c.staff_count}</td>
               <td className="py-3 pr-4"><StatusBadge status={c.status} /></td>
               <td className="py-3 text-right whitespace-nowrap">

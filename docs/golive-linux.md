@@ -112,13 +112,17 @@ backups hold every family's personal data and the password hashes. Options:
 
 Keep the restic password outside the server too: without it the copies cannot be read.
 
-## Time zone
+## Time zones
 
-Registration and issue dates on certificates are printed in the server's time zone
-(`Africa/Kinshasa` by default, UTC+1). Birth times are stored as the clinic's local time and
-are printed as entered. The DRC has two time zones: for clinics in the UTC+2 provinces
-(Kivu, Katanga, Kasaï…) the registration time on the certificate is one hour behind their
-clocks. Per-clinic time zones would be a separate change.
+Each clinic has a time zone (migration `0006`): the DRC's two zones are `Africa/Kinshasa`
+(UTC+1: Kinshasa, Kongo-Central, Kwango, Kwilu, Mai-Ndombe, Équateur, Mongala, Nord-Ubangi,
+Sud-Ubangi, Tshuapa) and `Africa/Lubumbashi` (UTC+2: all other provinces). A clinic takes
+its province's zone unless another is chosen on its form in the Administration app (for a
+clinic that follows the neighbouring zone); moved to another province, it takes the new
+province's zone unless one is chosen. Certificates print the registration and issue dates
+in the clinic's zone; birth times are stored as the clinic's local time and printed as
+entered. The server's own time zone (`--timezone`, default `Africa/Kinshasa`) only affects
+logs and the times of the scheduled jobs. Test: `tests/e2e/clinic_timezone.py`.
 
 ## Upgrades
 

@@ -162,7 +162,9 @@ export class PDFService {
       color: navyColor,
     });
 
-    page.drawText(`Date d'émission : ${new Date().toLocaleDateString('fr-FR')}`, {
+    // Dates of events at the clinic are shown in the clinic's time zone.
+    const clinic = await this.clinicInfo(birth.health_center_id);
+    page.drawText(`Date d'émission : ${new Date().toLocaleDateString('fr-FR', { timeZone: clinic.timezone })}`, {
       x: 350,
       y: refY,
       size: 10,
@@ -213,10 +215,9 @@ export class PDFService {
     // ── Section : Centre d'enregistrement ────────────────────────────────
     y -= 10;
     y = this.drawSection(page, fontBold, fontRegular, 'ENREGISTREMENT', y, width, navyColor, lightGray);
-    const clinic = await this.clinicInfo(birth.health_center_id);
     y = this.drawField(page, fontBold, fontRegular, 'Centre de santé', clinic.name, y, textColor);
     if (clinic.location) y = this.drawField(page, fontBold, fontRegular, 'Localisation', clinic.location, y, textColor);
-    y = this.drawField(page, fontBold, fontRegular, 'Date d\'enregistrement', this.formatDateTime(birth.created_at), y, textColor);
+    y = this.drawField(page, fontBold, fontRegular, 'Date d\'enregistrement', this.formatDateTime(birth.created_at, clinic.timezone), y, textColor);
 
     // ── Pied de page ──────────────────────────────────────────────────────
     page.drawLine({
@@ -267,14 +268,18 @@ export class PDFService {
 
   // ── Helpers de rendu ──────────────────────────────────────────────────────
 
-  /** Clinic name and "territory or city, province" from the clinics view; the id only if it cannot be read. */
-  private async clinicInfo(clinicId: string): Promise<{ name: string; location: string | null }> {
+  /**
+   * Clinic name, "territory or city, province" and time zone from the clinics view; the id
+   * and the server's zone only if it cannot be read.
+   */
+  private async clinicInfo(clinicId: string): Promise<{ name: string; location: string | null; timezone?: string }> {
     try {
       const c = await getDatabase()('clinics.v_clinics').where({ id: clinicId })
-        .first('name', 'area_name', 'area_kind', 'province_name');
+        .first('name', 'area_name', 'area_kind', 'province_name', 'timezone');
       if (!c) return { name: clinicId, location: null };
       const area = c.area_kind === 'CITY' ? `Ville de ${c.area_name}` : `Territoire de ${c.area_name}`;
-      return { name: c.name, location: c.area_name === c.province_name ? c.province_name : `${area}, ${c.province_name}` };
+      return { name: c.name, location: c.area_name === c.province_name ? c.province_name : `${area}, ${c.province_name}`,
+               timezone: c.timezone };
     } catch {
       return { name: clinicId, location: null };
     }
@@ -300,9 +305,13 @@ export class PDFService {
     return y - 18;
   }
 
-  private formatDateTime(dt: string): string {
+  /**
+   * With a time zone: a moment (timestamptz) shown in that zone. Without: a clinic-local
+   * wall time (timestamp, e.g. the birth time), shown exactly as entered.
+   */
+  private formatDateTime(dt: string, timeZone?: string): string {
     try {
-      return new Date(dt).toLocaleString('fr-FR');
+      return new Date(dt).toLocaleString('fr-FR', timeZone ? { timeZone } : undefined);
     } catch {
       return dt;
     }
