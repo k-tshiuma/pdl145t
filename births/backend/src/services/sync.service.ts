@@ -27,7 +27,11 @@ const blank = (v: unknown) => (v === '' || v === null ? undefined : v);
 const optText = (max = 500) => z.preprocess(blank, z.string().max(max).optional());
 const optDate = z.preprocess(blank, z.string().regex(DATE, 'Date invalide').optional());
 const optNumber = (min: number, max: number) => z.preprocess(blank, z.coerce.number().min(min).max(max).optional());
-const optBool = z.preprocess(blank, z.boolean().optional());
+// The forms' Oui/Non radio buttons send 'yes' / 'no' (also kept that way in offline queues).
+const YES_NO: Record<string, boolean> = { yes: true, no: false, true: true, false: false };
+const optBool = z.preprocess(
+  (v) => (typeof v === 'string' && v.toLowerCase() in YES_NO ? YES_NO[v.toLowerCase()] : blank(v)),
+  z.boolean().optional());
 
 const parentRef = z.union([
   z.object({ id: z.string().uuid() }),                                         // chosen from the search
