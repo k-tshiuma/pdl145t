@@ -16,6 +16,18 @@ export function requireClinicStaff(req: Request, _res: Response, next: NextFunct
 }
 
 /**
+ * Legal validation is for civil registrars only, assigned to a territory or city (decision 0001).
+ * Run after authMiddleware.
+ */
+export function requireCivilRegistrar(req: Request, _res: Response, next: NextFunction): void {
+  if (!req.user) return next(new AuthenticationError());
+  if (req.user.accountType !== 'staff' || req.user.roleName !== 'CIVIL_REGISTRAR' || !req.user.territoryId) {
+    return next(new AuthorizationError("Accès réservé aux officiers d'état civil"));
+  }
+  next();
+}
+
+/**
  * Checks that the user's role allows `action` on `category` (see auth/permissions.ts).
  */
 export function requirePermission<C extends keyof RolePermissions>(category: C, action: keyof RolePermissions[C] & string) {

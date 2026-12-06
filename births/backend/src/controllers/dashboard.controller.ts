@@ -30,14 +30,15 @@ export class DashboardController {
         )
         .first();
 
-      // 3. Actes générés (PENDING_VALIDATION) et 4. en attente (DRAFT)
-      const certificates = (status: string) => monthBirths()
+      // 3. Actes générés (PENDING_VALIDATION, or CERTIFIED once validated by the civil registrar)
+      //    et 4. en attente (DRAFT)
+      const certificates = (statuses: string[]) => monthBirths()
         .join('birth_certificates as bc', 'bc.birth_id', 'b.id')
-        .where('bc.status', status)
+        .whereIn('bc.status', statuses)
         .count('* as count')
         .first();
-      const generated = await certificates('PENDING_VALIDATION');
-      const draft = await certificates('DRAFT');
+      const generated = await certificates(['PENDING_VALIDATION', 'CERTIFIED']);
+      const draft = await certificates(['DRAFT']);
 
       res.json({
         success: true,

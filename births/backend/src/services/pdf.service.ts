@@ -124,12 +124,20 @@ export class PDFService {
       color: navyColor,
     });
 
-    page.drawText('- DOCUMENT DE PRÉ-ENREGISTREMENT -', {
-      x: width / 2 - 130,
+    // Dates of events at the clinic are shown in the clinic's time zone.
+    const clinic = await this.clinicInfo(birth.health_center_id);
+    // Once validated by the civil registrar (decision 0001), the act carries its number and the validation.
+    const validated = cert.legal_status === 'LEGALLY_VALIDATED';
+    const registrar = validated && cert.validated_by ? await this.staffName(cert.validated_by) : null;
+    const jade = rgb(0.0, 0.47, 0.33);
+
+    const subtitle = validated ? "- ACTE VALIDÉ PAR L'OFFICIER D'ÉTAT CIVIL -" : '- DOCUMENT DE PRÉ-ENREGISTREMENT -';
+    page.drawText(subtitle, {
+      x: (width - fontRegular.widthOfTextAtSize(subtitle, 10)) / 2,
       y: titleY - 25,
       size: 10,
       font: fontRegular,
-      color: rgb(0.7, 0.4, 0),
+      color: validated ? jade : rgb(0.7, 0.4, 0),
     });
 
     // (!) Mention légale prominente
@@ -138,23 +146,26 @@ export class PDFService {
       y: titleY - 65,
       width: width - 80,
       height: 30,
-      color: rgb(1, 0.855, 0.412), // golden yellow clair
+      color: validated ? rgb(0.85, 0.95, 0.9) : rgb(1, 0.855, 0.412), // vert clair / golden yellow clair
     });
 
     page.drawText(
-      '(!) Ce document est un pré-enregistrement. Validation officielle par l\'officier d\'état civil requise.',
+      validated
+        ? `Validé le ${new Date(cert.validated_at!).toLocaleDateString('fr-FR', { timeZone: clinic.timezone })}`
+          + ` par ${registrar ?? "l'officier d'état civil"}, officier d'état civil${clinic.location ? ` (${clinic.location})` : ''}.`
+        : '(!) Ce document est un pré-enregistrement. Validation officielle par l\'officier d\'état civil requise.',
       {
         x: 50,
         y: titleY - 52,
         size: 8,
         font: fontBold,
-        color: rgb(0.286, 0.235, 0),
+        color: validated ? jade : rgb(0.286, 0.235, 0),
       }
     );
 
     // ── Numéro de dossier ─────────────────────────────────────────────────
     const refY = titleY - 100;
-    page.drawText(`N° de dossier : ${cert.certificate_number ?? 'En attente d\'attribution'}`, {
+    page.drawText(validated ? `N° de l'acte : ${cert.certificate_number}` : `N° de dossier : ${cert.certificate_number ?? 'En attente d\'attribution'}`, {
       x: 40,
       y: refY,
       size: 10,
@@ -162,8 +173,6 @@ export class PDFService {
       color: navyColor,
     });
 
-    // Dates of events at the clinic are shown in the clinic's time zone.
-    const clinic = await this.clinicInfo(birth.health_center_id);
     page.drawText(`Date d'émission : ${new Date().toLocaleDateString('fr-FR', { timeZone: clinic.timezone })}`, {
       x: 350,
       y: refY,
@@ -233,8 +242,10 @@ export class PDFService {
     );
 
     page.drawText(
-      '(!) Document de pré-enregistrement - Non valable comme acte d\'état civil sans validation officielle',
-      { x: 40, y: 50, size: 7, font: fontBold, color: rgb(0.7, 0.3, 0) }
+      validated
+        ? `Acte validé par l'officier d'état civil - N° ${cert.certificate_number}`
+        : '(!) Document de pré-enregistrement - Non valable comme acte d\'état civil sans validation officielle',
+      { x: 40, y: 50, size: 7, font: fontBold, color: validated ? jade : rgb(0.7, 0.3, 0) }
     );
 
     page.drawText(`Vérifier cet acte : scannez le QR code ou ouvrez ${qrData}`, {
@@ -272,6 +283,17 @@ export class PDFService {
    * Clinic name, "territory or city, province" and time zone from the clinics view; the id
    * and the server's zone only if it cannot be read.
    */
+  /** "First Last" of a staff member (the validating registrar), or null if it cannot be read. */
+  private async staffName(staffId: string): Promise<string | null> {
+    try {
+      const s = await getDatabase()('personnel.v_staff_directory').where({ id: staffId }).first('first_name', 'last_name');
+      return s ? `${s.first_name} ${s.last_name}` : null;
+    } catch (err) {
+      logger.warn('Registrar name unavailable for the certificate', { error: (err as Error).message });
+      return null;
+    }
+  }
+
   private async clinicInfo(clinicId: string): Promise<{ name: string; location: string | null; timezone?: string }> {
     try {
       const c = await getDatabase()('clinics.v_clinics').where({ id: clinicId })
