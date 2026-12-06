@@ -104,8 +104,10 @@ signed-in user):
 - The health check fails whenever the APIs or the proxy are not running, as on a
   development PC between sessions.
 
-A failed health check only shows as the task's exit code; connect it to an alert
-(e-mail, monitoring tool) on the server.
+A failed job sends an e-mail, then one more when it works again
+(`database/ops/alert.py`, called by `run_job.cmd`; settings `BCS_ALERT_EMAIL` and
+`BCS_SMTP_*` in `deploy/.env`, see `docs/golive-linux.md`). Every alert is also written to
+`.run-logs/ops/alerts.log`.
 
 ## Logs
 
@@ -163,5 +165,8 @@ Production will run on an Ubuntu 24.04 LTS server; the procedure is in
 - [ ] Choose the domain; point `births.`, `stats.` and `admin.<domain>` to the server.
 - [ ] Run `enable_letsencrypt.sh` once DNS answers (free certificate, automatic renewal).
 - [ ] Choose the off-machine backup destination and set `BCS_BACKUP_COPY_CMD`.
-- [ ] Connect failed health checks to an alert (e-mail or monitoring).
+- [x] Alerts by e-mail on failed jobs (`alert.py`); for now to the project owner's address
+      (set in the git-ignored settings, not in the repository).
+- [ ] Gmail app password for the sending account (`BCS_SMTP_USER`, `BCS_SMTP_PASSWORD`).
+- [x] Local test server until there is a domain (`docs/local-server.md`).
 - [ ] Map tiles come from OpenStreetMap over the internet (kept, decided 2026-12-06).

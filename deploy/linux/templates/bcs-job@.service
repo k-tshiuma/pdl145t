@@ -1,14 +1,18 @@
 # One maintenance job from database/ops (backup, restore_check, healthcheck), started by its
 # timer. Runs as root because the jobs drive the PostgreSQL container with `docker`.
-# Output: journalctl -u bcs-job@<job>. A failed run leaves the unit "failed" (systemctl --failed).
+# Output: journalctl -u bcs-job@<job>. A failed run leaves the unit "failed" (systemctl --failed)
+# and sends an e-mail (bcs-alert@.service).
 [Unit]
 Description=BCS maintenance job: %i
 After=docker.service
 Requires=docker.service
+OnFailure=bcs-alert@%i.service
 
 [Service]
 Type=oneshot
 WorkingDirectory=${BCS_ROOT}
 ExecStart=${BCS_ROOT}/database/.venv/bin/python ${BCS_ROOT}/database/ops/%i.py
+# After a success: one "recovered" e-mail if an alert was sent (never fails the job).
+ExecStartPost=-${BCS_ROOT}/database/.venv/bin/python ${BCS_ROOT}/database/ops/alert.py ok %i
 Environment=PYTHONIOENCODING=utf-8 PYTHONDONTWRITEBYTECODE=1
 TimeoutStartSec=1h

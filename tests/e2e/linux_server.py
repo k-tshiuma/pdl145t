@@ -1,7 +1,7 @@
 """End-to-end check of a server installed with deploy/linux/install.sh.
 
 Runs against the test server container (see docs/golive-linux.md, "Tested"): Ubuntu 24.04
-with systemd, HTTPS published on 127.0.0.1:9443 and HTTP on 127.0.0.1:9080, installed with
+with systemd, HTTPS published on 127.0.0.1:9543 and HTTP on 127.0.0.1:9180, installed with
 --domain bcs-test.local. Everything goes through Apache, as a user's browser would.
 Run from the repository root:
   admin/backend/.venv/Scripts/python tests/e2e/linux_server.py
@@ -18,7 +18,7 @@ import httpx
 
 CONTAINER = "bcs-linux-test"
 DOMAIN = "bcs-test.local"
-HTTPS = "https://127.0.0.1:9443"
+HTTPS = "https://127.0.0.1:9543"
 results = []
 
 
@@ -92,7 +92,7 @@ def main():
           .startswith("26,0,"))
 
     # ── HTTP → HTTPS, headers ──────────────────────────────────────────────────────
-    r = httpx.get("http://127.0.0.1:9080/verifier", headers={"Host": f"births.{DOMAIN}"})
+    r = httpx.get("http://127.0.0.1:9180/verifier", headers={"Host": f"births.{DOMAIN}"})
     check("port 80 redirects to HTTPS", r.status_code == 301 and r.headers["location"] == f"https://births.{DOMAIN}/verifier")
     births, admin, stats = app("births"), app("admin"), app("stats")
     home = births.get("/")
@@ -162,6 +162,9 @@ def main():
     after = sh("systemctl show -p MainPID --value bcs-births").stdout.strip()
     check("a crashed API is restarted by systemd",
           after not in ("0", before) and births.get("/api/public/certificates/" + cert_id).status_code == 200)
+    alerts = sh("grep bcs-births /opt/bcs/.run-logs/ops/alerts.log").stdout
+    check("the crash raised an alert, and the restart a 'recovered' one",
+          re.search(r"bcs-births failed.*\n.*bcs-births recovered", alerts), alerts[-300:])
 
     subprocess.run(["docker", "restart", CONTAINER], capture_output=True, check=True)
     check("after a reboot everything comes back and the health check passes", wait_healthy(),
