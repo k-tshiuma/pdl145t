@@ -38,10 +38,11 @@ export function TopBar() {
 
       {/* Logo / Titre */}
       <div className="flex items-center gap-3">
+        <img src="/drc-flag.svg" alt="Drapeau de la RDC" className="w-10 h-10 rounded-full object-cover object-left ring-2 ring-white" />
         <img src="/logo.png" alt="Logo" className="h-10 object-contain bg-white rounded-md px-2" />
-        <div>
-          <h1 className="text-white text-headline-sm leading-tight font-bold hidden sm:block">PDL-145T</h1>
-        </div>
+        <h1 className="hidden sm:block">
+          <img src="/pdl145t-logo.jpg" alt="PDL-145T" className="h-10 object-contain bg-white rounded-md px-2" />
+        </h1>
       </div>
 
       {/* User info + Logout */}

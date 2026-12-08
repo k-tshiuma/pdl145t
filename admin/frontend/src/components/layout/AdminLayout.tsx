@@ -28,8 +28,10 @@ export function AdminLayout() {
       <header className="bg-sovereign-navy text-white sticky top-0 z-30 relative">
         <div className="flex items-center justify-between px-4 md:px-6 py-3 gap-4">
           <div className="flex items-center gap-3">
+            <img src="/drc-flag.svg" alt="Drapeau de la RDC" className="w-10 h-10 rounded-full object-cover object-left ring-2 ring-white" />
             <img src="/logo.png" alt="" className="h-10 bg-white rounded px-2 py-0.5" />
-            <span className="font-bold text-lg">PDL-145T <span className="font-normal text-blue-100">Administration</span></span>
+            <img src="/pdl145t-logo.jpg" alt="PDL-145T" className="h-10 bg-white rounded px-2 py-0.5" />
+            <span className="text-lg text-blue-100">Administration</span>
           </div>
           <div className="flex items-center gap-4">
             <div className="text-right leading-tight">
