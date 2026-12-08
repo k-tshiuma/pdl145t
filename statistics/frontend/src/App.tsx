@@ -29,12 +29,11 @@ function App() {
     <div className="min-h-screen bg-pdl-bg flex flex-col">
       <header className="bg-pdl-surface border-b border-pdl-border px-6 py-4 flex items-center justify-between">
         <div className="flex items-center gap-4">
-          <div className="w-10 h-10 bg-pdl-primary rounded-full flex items-center justify-center text-white font-bold">
-            RDC
-          </div>
+          <img src="/drc-flag.svg" alt="Drapeau de la RDC" className="w-10 h-10 rounded-full object-cover object-left border border-pdl-border" />
+          <img src="/pdl145t-logo.jpg" alt="PDL-145T" className="h-10 object-contain" />
           <div>
             <h1 className="font-bold text-pdl-primary leading-tight">RÉPUBLIQUE DÉMOCRATIQUE DU CONGO</h1>
-            <p className="text-xs text-pdl-text-muted">Système National d'Analyse Démographique & Territoriale — PDL-145T</p>
+            <p className="text-xs text-pdl-text-muted">Système National d'Analyse Démographique & Territoriale</p>
           </div>
         </div>
         <div className="flex gap-4 text-sm items-center">

@@ -6,7 +6,8 @@
  * Pages: network first, falling back to the stored copy. Built assets: stored copy first
  * (their names change with every build). Registered by src/main.tsx in production builds.
  */
-const CACHE = 'bcs-births-shell-v2';
+const CACHE = 'bcs-births-shell-v3';
+const IMAGES = ['/logo.png', '/pdl145t-logo.jpg', '/drc-flag.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
@@ -15,7 +16,7 @@ self.addEventListener('install', (event) => {
     const html = await page.clone().text();
     await cache.put('/index.html', page);
     const assets = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]);
-    await cache.addAll([...new Set(assets), '/logo.png']);
+    await cache.addAll([...new Set(assets), ...IMAGES]);
     await self.skipWaiting();
   })());
 });
@@ -53,7 +54,7 @@ self.addEventListener('fetch', (event) => {
     const cached = await caches.match(request, { ignoreVary: true });
     if (cached) return cached;
     const fresh = await fetch(request);
-    if (fresh.ok && (url.pathname.startsWith('/assets/') || url.pathname === '/logo.png')) {
+    if (fresh.ok && (url.pathname.startsWith('/assets/') || IMAGES.includes(url.pathname))) {
       (await caches.open(CACHE)).put(request, fresh.clone());
     }
     return fresh;
