@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { errorMessage, login } from '../services/api';
-import { Shield } from 'lucide-react';
 
 export default function Login({ onLogin }: { onLogin: () => void }) {
   const [username, setUsername] = useState('');
@@ -25,12 +24,8 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
   return (
     <div className="min-h-screen bg-pdl-bg flex items-center justify-center p-4">
       <div className="bg-pdl-surface max-w-md w-full p-8 border border-pdl-border rounded-xl shadow-lg">
-        <div className="flex justify-center mb-6">
-          <div className="w-16 h-16 bg-pdl-primary rounded-full flex items-center justify-center text-white">
-            <Shield size={32} />
-          </div>
-        </div>
-        <h2 className="text-2xl font-bold text-center text-pdl-primary mb-2">PDL-145T Démographie</h2>
+        <img src="/pdl145t-logo.jpg" alt="PDL-145T" className="h-20 mx-auto mb-3 object-contain" />
+        <h2 className="text-2xl font-bold text-center text-pdl-primary mb-2">Démographie</h2>
         <p className="text-center text-pdl-text-muted text-sm mb-8">Authentification requise</p>
 
         {error && <div className="bg-red-50 text-pdl-danger p-3 rounded mb-4 text-sm border border-red-200">{error}</div>}
