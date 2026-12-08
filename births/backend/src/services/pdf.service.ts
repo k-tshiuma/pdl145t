@@ -12,6 +12,21 @@ import { IParentRepository } from '../repositories/interfaces/IParentRepository'
 import { ICertificateRepository } from '../repositories/interfaces/ICertificateRepository';
 import { NotFoundError } from '../utils/errors';
 
+/** The ministry logo shown in the certificate header (births/backend/assets), read once. */
+const MINISTRY_LOGO = path.resolve(__dirname, '../../assets/ministry-logo.png');
+let ministryLogo: Buffer | null | undefined;
+function readMinistryLogo(): Buffer | null {
+  if (ministryLogo === undefined) {
+    try {
+      ministryLogo = fs.readFileSync(MINISTRY_LOGO);
+    } catch (err) {
+      logger.warn('Ministry logo missing: certificates are drawn without it', { error: (err as Error).message });
+      ministryLogo = null;
+    }
+  }
+  return ministryLogo;
+}
+
 /**
  * Service de génération des actes de naissance au format PDF.
  *
@@ -83,23 +98,31 @@ export class PDFService {
 
     page.drawText('RÉPUBLIQUE DÉMOCRATIQUE DU CONGO', {
       x: 40,
-      y: height - 45,
+      y: height - 32,
       size: 13,
       font: fontBold,
       color: rgb(1, 1, 1),
     });
 
-    page.drawText('MINISTÈRE DE LA SANTÉ PUBLIQUE', {
-      x: 40,
-      y: height - 65,
-      size: 11,
-      font: fontRegular,
-      color: rgb(0.8, 0.88, 1),
-    });
+    // Ministry logo on a white box (the logo spells out the ministry's name).
+    const logoBox = { x: 40, y: height - 112, width: 40, height: 64 };
+    const logoPng = readMinistryLogo();
+    if (logoPng) {
+      const logo = await pdfDoc.embedPng(logoPng);
+      const logoSize = logo.scaleToFit(200, logoBox.height - 8);
+      logoBox.width = logoSize.width + 12;
+      page.drawRectangle({ ...logoBox, color: rgb(1, 1, 1) });
+      page.drawImage(logo, { x: logoBox.x + 6, y: logoBox.y + 4, ...logoSize });
+    } else {
+      logoBox.width = 0;
+      page.drawText('MINISTÈRE DE LA SANTÉ PUBLIQUE', {
+        x: 40, y: height - 72, size: 11, font: fontRegular, color: rgb(0.8, 0.88, 1),
+      });
+    }
 
     page.drawText('PROGRAMME PDL-145T', {
-      x: 40,
-      y: height - 85,
+      x: logoBox.width ? logoBox.x + logoBox.width + 14 : 40,
+      y: logoBox.width ? logoBox.y + logoBox.height / 2 - 4 : height - 92,
       size: 10,
       font: fontRegular,
       color: rgb(0.8, 0.88, 1),
