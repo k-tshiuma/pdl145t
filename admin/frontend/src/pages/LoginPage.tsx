@@ -73,8 +73,12 @@ export function LoginPage() {
         <div className="absolute bottom-0 left-0 w-full h-1 flex">
           <div className="flex-1 bg-republican-crimson" /><div className="flex-1 bg-golden-yellow" /><div className="flex-1 bg-congo-azure" />
         </div>
-        <img src="/logo.png" alt="Ministère de la Santé Publique" className="h-20 mb-4 bg-white rounded-md px-3 py-1 object-contain" />
-        <h1 className="text-display-lg-mobile md:text-display-lg text-white font-bold">PDL-145T</h1>
+        <div className="flex flex-wrap items-center justify-center gap-4 px-4">
+          <img src="/logo.png" alt="Ministère de la Santé Publique" className="h-14 sm:h-20 bg-white rounded-md px-3 py-1 object-contain" />
+          <h1>
+            <img src="/pdl145t-logo.jpg" alt="PDL-145T" className="h-14 sm:h-20 bg-white rounded-md px-3 py-1 object-contain" />
+          </h1>
+        </div>
         <p className="text-blue-100 text-body-md mt-2">Administration</p>
       </header>
 
