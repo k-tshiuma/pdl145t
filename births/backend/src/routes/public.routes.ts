@@ -2,8 +2,7 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { getDatabase } from '../database/connection';
 import { logger } from '../utils/logger';
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { UUID } from '../middleware/params.middleware';
 
 /**
  * Public certificate verification (no sign-in): what the QR code on a certificate opens.

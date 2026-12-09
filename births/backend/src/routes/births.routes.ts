@@ -1,12 +1,14 @@
 import { Router } from 'express';
 import { BirthsController } from '../controllers/births.controller';
 import { authMiddleware } from '../middleware/auth.middleware';
+import { uuidParam } from '../middleware/params.middleware';
 import { requireClinicStaff, requirePermission } from '../middleware/rbac.middleware';
 
 export function createBirthRoutes(controller: BirthsController): Router {
   const router = Router();
 
   router.use(authMiddleware, requireClinicStaff);
+  router.param('id', uuidParam('Dossier de naissance'));
 
   router.post('/sync', requirePermission('births', 'draft'), controller.sync);
   router.post('/draft', requirePermission('births', 'draft'), controller.createDraft);

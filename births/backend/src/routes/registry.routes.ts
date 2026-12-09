@@ -2,6 +2,7 @@ import { Router } from 'express';
 import fs from 'fs';
 import path from 'path';
 import { authMiddleware } from '../middleware/auth.middleware';
+import { uuidParam } from '../middleware/params.middleware';
 import { requireCivilRegistrar } from '../middleware/rbac.middleware';
 import { RegistryService } from '../services/registry.service';
 import { PDFService } from '../services/pdf.service';
@@ -10,6 +11,7 @@ import { PDFService } from '../services/pdf.service';
 export function createRegistryRoutes(registry: RegistryService, pdfService: PDFService): Router {
   const router = Router();
   router.use(authMiddleware, requireCivilRegistrar);
+  router.param('id', uuidParam('Acte'));
 
   router.get('/pending', async (req, res, next) => {
     try {

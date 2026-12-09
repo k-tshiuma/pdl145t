@@ -1,12 +1,14 @@
 import { Router } from 'express';
 import { ParentsController } from '../controllers/parents.controller';
 import { authMiddleware } from '../middleware/auth.middleware';
+import { uuidParam } from '../middleware/params.middleware';
 import { requireClinicStaff, requirePermission } from '../middleware/rbac.middleware';
 
 export function createParentRoutes(controller: ParentsController): Router {
   const router = Router();
 
   router.use(authMiddleware, requireClinicStaff);
+  router.param('id', uuidParam('Parent ou signalement'));
 
   router.get('/', requirePermission('parents', 'read'), controller.search);
   // Before '/:id'. Doctors and nurses review possible duplicates (not maids).
