@@ -129,6 +129,18 @@ def test_doctor_sees_own_province_only(client, as_role, owner, geo, bukavu_data)
     assert after == before + 1
 
 
+def test_geo_names_the_viewers_zone(client, as_role, geo):
+    """The dashboard titles itself with this zone instead of "nationale"."""
+    def scope(**claims):
+        return client.get("/api/stats/geo", headers=as_role(**claims)).json()["scope"]
+    assert scope() == {"province_id": None, "area_id": None}
+    # A doctor sees their clinic's whole province: the area claim does not narrow it.
+    assert scope(typ="staff", role="DOCTOR", province_id=geo["sud_kivu"], area_id="v-bukavu") == \
+        {"province_id": geo["sud_kivu"], "area_id": None}
+    assert scope(role="ADMIN", province_id=geo["sud_kivu"], area_id="v-bukavu") == \
+        {"province_id": geo["sud_kivu"], "area_id": "v-bukavu"}
+
+
 def test_scope_claims_ignored_for_super_admin(client, as_role, geo, owner):
     h = as_role(role="SUPER_ADMIN", province_id=geo["sud_kivu"])
     assert client.get("/api/stats/kpi", headers=h).json() == expected_kpi(owner)

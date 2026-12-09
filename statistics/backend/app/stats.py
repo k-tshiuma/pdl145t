@@ -109,8 +109,10 @@ def geo(viewer: Viewer = Depends(current_viewer)):
                                     "code": r["province_code"]} for r in rows}
     territoires = [{"id": r["area_id"], "name": r["area_name"], "kind": r["area_kind"],
                     "province_id": str(r["province_id"])} for r in rows]
+    # The viewer's own zone (none for the whole country), so the dashboard can name it.
     return {"provinces": sorted(provinces.values(), key=lambda p: p["province_name"]),
-            "territoires": sorted(territoires, key=lambda t: t["name"])}
+            "territoires": sorted(territoires, key=lambda t: t["name"]),
+            "scope": {"province_id": viewer.province_id, "area_id": viewer.area_id}}
 
 
 @router.get("/pyramid")
