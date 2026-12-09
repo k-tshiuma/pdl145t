@@ -28,7 +28,7 @@ S=.claude/skills/run-pdl145t
 
 ```bash
 bash $S/start.sh          # starts PostgreSQL + all 6 services in background, polls until every port answers
-node $S/driver.mjs        # logs into both apps; or: node $S/driver.mjs births|statistics
+node $S/driver.mjs        # logs into all three apps; or: node $S/driver.mjs births|statistics|admin
 bash $S/stop.sh           # kills listeners on 3001/3002/3003/5173/5174/5175 (PostgreSQL keeps running)
 ```
 

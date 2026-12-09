@@ -1,7 +1,7 @@
-// Log into both PDL-145T frontends in a headless system browser and screenshot the result.
-// Usage: node driver.mjs [births|statistics|all]   (default: all)
+// Log into the PDL-145T frontends in a headless system browser and screenshot the result.
+// Usage: node driver.mjs [births|statistics|admin|all]   (default: all)
 // Env: PDL_USER / PDL_PASS (default: inf1.moanda1 for births — Births accepts clinic staff only —
-//      and admin.national.test for statistics; password Test1234!),
+//      and admin.national.test for statistics and admin; password Test1234!),
 //      SHOT_DIR (default: <repo>/.run-logs/shots), BROWSER_CHANNEL (msedge|chrome, default msedge).
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
@@ -24,6 +24,11 @@ const apps = {
     user: 'input[type="text"]',
     login: process.env.PDL_USER ?? 'admin.national.test',
   },
+  admin: {
+    url: 'http://localhost:5175/',
+    user: 'input[autocomplete="username"]',
+    login: process.env.PDL_USER ?? 'admin.national.test',
+  },
 };
 
 const which = process.argv[2] ?? 'all';
@@ -44,7 +49,7 @@ for (const name of targets) {
   await page.fill(app.user, app.login);
   await page.fill('input[type="password"]', PASS);
   await page.click('button[type="submit"]');
-  // Success = the password field goes away (both apps swap the login form for a dashboard).
+  // Success = the password field goes away (each app swaps the login form for a dashboard).
   const ok = await page.waitForSelector('input[type="password"]', { state: 'detached', timeout: 15000 })
     .then(() => true, () => false);
   await page.waitForLoadState('networkidle').catch(() => {});
