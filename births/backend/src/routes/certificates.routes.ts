@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { authMiddleware } from '../middleware/auth.middleware';
+import { uuidParam } from '../middleware/params.middleware';
 import { requireClinicStaff, requirePermission } from '../middleware/rbac.middleware';
 import { CorrectionService } from '../services/correction.service';
 
@@ -7,6 +8,7 @@ import { CorrectionService } from '../services/correction.service';
 export function createCertificateRoutes(corrections: CorrectionService): Router {
   const router = Router();
   router.use(authMiddleware, requireClinicStaff, requirePermission('births', 'confirm'));
+  router.param('id', uuidParam('Acte'));
 
   router.get('/refused', async (req, res, next) => {
     try {

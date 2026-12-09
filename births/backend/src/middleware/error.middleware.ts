@@ -49,6 +49,18 @@ export function errorMiddleware(
     return;
   }
 
+  // PostgreSQL rejected a malformed value (e.g. a non-UUID id): the client's input, not a server fault.
+  if ((err as { code?: string }).code === '22P02') {
+    logger.warn(`[VALIDATION_ERROR] ${err.message}`, { path: req.path, method: req.method });
+    res.status(400).json({
+      success: false,
+      error: { code: 'VALIDATION_ERROR', message: 'Données invalides' },
+      timestamp: new Date().toISOString(),
+      path: req.path,
+    });
+    return;
+  }
+
   // Erreur inattendue
   logger.error('Erreur interne non gérée', {
     message: err.message,
