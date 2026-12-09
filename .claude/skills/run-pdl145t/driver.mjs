@@ -1,6 +1,6 @@
 // Log into both PDL-145T frontends in a headless system browser and screenshot the result.
 // Usage: node driver.mjs [births|statistics|all]   (default: all)
-// Env: PDL_USER / PDL_PASS (default: agent.test for births — Births accepts clinic staff only —
+// Env: PDL_USER / PDL_PASS (default: inf1.moanda1 for births — Births accepts clinic staff only —
 //      and admin.national.test for statistics; password Test1234!),
 //      SHOT_DIR (default: <repo>/.run-logs/shots), BROWSER_CHANNEL (msedge|chrome, default msedge).
 import { chromium } from 'playwright-core';
@@ -17,7 +17,7 @@ const apps = {
   births: {
     url: 'http://localhost:5173/login',
     user: 'input[placeholder="ex: agent.test"]',
-    login: process.env.PDL_USER ?? 'agent.test',
+    login: process.env.PDL_USER ?? 'inf1.moanda1',
   },
   statistics: {
     url: 'http://localhost:5174/',
