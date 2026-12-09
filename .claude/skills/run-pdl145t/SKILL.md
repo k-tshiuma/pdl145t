@@ -36,12 +36,12 @@ bash $S/stop.sh           # kills listeners on 3001/3002/3003/5173/5174/5175 (Po
 - **Screenshots:** they go to `.run-logs/shots/<app>-login.png` and `<app>-after-login.png`. Open the after-login images to check the result. Births should show "Tableau De Bord", and statistics should show "Tableau de bord de surveillance démographique nationale" with population numbers.
 - **Logs:** they go to `.run-logs/{births,stats}-{backend,frontend}.log` and `.run-logs/auth.log`. `.run-logs/` is gitignored.
 - **Driver settings:** you can override `PDL_USER`, `PDL_PASS`, `SHOT_DIR`, and `BROWSER_CHANNEL` (`msedge` by default, or `chrome`).
-- **Seeded users:** the password for every seeded user is `Test1234!`. Clinic staff (nurses): `agent.test`, `sage.femme.test`. Admins: `admin.national.test` (super admin), `superviseur.test`, `auditeur.test`. **Births accepts clinic staff only**, so log into births as `agent.test`; admins get 403 there.
+- **Users (dev database):** the password for every account is `Test1234!`. Clinic staff come from the placeholder roster (`docs/roster-import.md`): 725 clinics "<Territoire> 1..5", usernames `med.<territoire><n>` (doctor), `inf1`/`inf2.` (nurses), `aide1`/`aide2.` (maids), `oec.` (civil registrar, attached to the territoire), e.g. `inf1.moanda1`. Admins: `admin.national.test` (super admin), `superviseur.test`, `auditeur.test`. **Births accepts clinic staff only**, so log into births as `inf1.moanda1`; admins get 403 there. The older e2e tests expect the `agent.test` data set: `database/etl/migrate_sqlite.py --reset` recreates it (and wipes the roster; reload it afterwards).
 
 API-only smoke check (no browser):
 
 ```bash
-curl -s -X POST -H 'Content-Type: application/json' -d '{"username":"agent.test","password":"Test1234!"}' http://localhost:3003/api/auth/login   # {"success":true,"data":{"accessToken":...
+curl -s -X POST -H 'Content-Type: application/json' -d '{"username":"inf1.moanda1","password":"Test1234!"}' http://localhost:3003/api/auth/login   # {"success":true,"data":{"accessToken":...
 curl -s -X POST -H 'Content-Type: application/json' -d '{"username":"admin.national.test","password":"Test1234!"}' http://localhost:3002/api/auth/login   # {"token":...
 ```
 
