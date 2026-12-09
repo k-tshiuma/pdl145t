@@ -8,7 +8,7 @@ import jsPDF from 'jspdf';
 
 export default function Dashboard() {
   const [kpi, setKpi] = useState({ population_totale: 0, hommes: 0, femmes: 0, enfants: 0 });
-  const [geo, setGeo] = useState({ provinces: [], territoires: [] });
+  const [geo, setGeo] = useState<{ provinces: any[]; territoires: any[]; scope?: { province_id: string | null; area_id: string | null } }>({ provinces: [], territoires: [] });
   const [pyramidData, setPyramidData] = useState([]);
   const [mapData, setMapData] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -20,6 +20,11 @@ export default function Dashboard() {
 
   // Dependent dropdowns
   const availableTerritories = geo.territoires.filter((t: any) => t.province_id === selectedProvince);
+
+  // The viewer's own zone: a doctor's clinic province, or a limited admin's province or territory.
+  const scopeArea = geo.territoires.find((t: any) => t.id === geo.scope?.area_id);
+  const scopeProvince = geo.provinces.find((p: any) => p.id === (geo.scope?.province_id ?? scopeArea?.province_id));
+  const zoneName = scopeArea ? `${scopeArea.name} (${scopeProvince?.province_name})` : scopeProvince?.province_name;
 
   const loadData = async () => {
     setLoading(true);
@@ -130,9 +135,11 @@ export default function Dashboard() {
       <div className="flex-1 p-6 overflow-y-auto" ref={dashboardRef}>
         <div className="mb-6 flex justify-between items-start">
           <div>
-            <h1 className="text-2xl font-bold text-pdl-primary">Tableau de bord de surveillance démographique nationale</h1>
+            <h1 className="text-2xl font-bold text-pdl-primary">
+              {zoneName ? `Tableau de bord de surveillance démographique — ${zoneName}` : 'Tableau de bord de surveillance démographique nationale'}
+            </h1>
             <p className="text-pdl-text-muted">
-              Filtres actifs : {selectedProvince ? '1 Province' : 'National'} {selectedTerritory && '> 1 Territoire'}
+              Filtres actifs : {selectedProvince ? '1 Province' : (zoneName ?? 'National')} {selectedTerritory && '> 1 Territoire'}
             </p>
           </div>
           <div className="flex gap-2">
