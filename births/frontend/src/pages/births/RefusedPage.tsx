@@ -3,6 +3,7 @@ import { AlertTriangle, Ban, CheckCircle2, Send, WifiOff, XCircle } from 'lucide
 import { api } from '../../services/api';
 import { useConnectivityStore } from '../../stores/connectivity.store';
 import { Button } from '../../components/ui/Button';
+import { BackToDashboard } from '../../components/layout/BackToDashboard';
 
 interface Parent {
   id: string; first_names: string; last_name: string; post_names: string | null;
@@ -237,6 +238,7 @@ export function RefusedPage() {
 
   return (
     <div className="max-w-3xl mx-auto py-6 space-y-5">
+      <BackToDashboard />
       <div>
         <h1 className="text-headline-lg text-sovereign-navy">Actes refusés</h1>
         <p className="text-body-md text-on-surface-variant">

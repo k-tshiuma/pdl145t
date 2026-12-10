@@ -4,6 +4,7 @@ import { CheckCircle2, GitMerge, Users, WifiOff } from 'lucide-react';
 import { api } from '../../services/api';
 import { useConnectivityStore } from '../../stores/connectivity.store';
 import { Button } from '../../components/ui/Button';
+import { BackToDashboard } from '../../components/layout/BackToDashboard';
 
 interface ChildRef { first_names: string; last_name: string; system_id: string | null; birth_datetime: string }
 interface ParentRecord {
@@ -206,6 +207,7 @@ export function ParentReviewPage() {
 
   return (
     <div className="max-w-4xl mx-auto py-6 space-y-5">
+      <BackToDashboard />
       <div>
         <h1 className="text-headline-lg text-sovereign-navy">Doublons possibles</h1>
         <p className="text-body-md text-on-surface-variant">
