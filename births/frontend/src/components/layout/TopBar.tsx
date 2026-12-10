@@ -36,14 +36,14 @@ export function TopBar() {
         <div className="flex-1 bg-congo-azure"></div>
       </div>
 
-      {/* Logo / Titre */}
-      <div className="flex items-center gap-3">
+      {/* Logo / Titre — retour à l'accueil */}
+      <Link to="/" aria-label="Tableau de bord" data-testid="home-link" className="flex items-center gap-3">
         <img src="/drc-flag.svg" alt="Drapeau de la RDC" className="w-10 h-10 rounded-full object-cover object-left ring-2 ring-white" />
         <img src="/logo.png" alt="Logo" className="h-10 object-contain bg-white rounded-md px-2" />
         <h1 className="hidden sm:block">
           <img src="/pdl145t-logo.jpg" alt="PDL-145T" className="h-10 object-contain bg-white rounded-md px-2" />
         </h1>
-      </div>
+      </Link>
 
       {/* User info + Logout */}
       {user && (

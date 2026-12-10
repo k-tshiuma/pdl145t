@@ -3,6 +3,7 @@ import { AlertTriangle, CheckCircle2, ClipboardCheck, Download, WifiOff, XCircle
 import { api } from '../../services/api';
 import { useConnectivityStore } from '../../stores/connectivity.store';
 import { Button } from '../../components/ui/Button';
+import { BackToDashboard } from '../../components/layout/BackToDashboard';
 
 interface Person { first_names?: string; last_name?: string; nin?: string | null; birth_date?: string | null; unknown?: boolean; reason?: string | null }
 
@@ -191,6 +192,7 @@ export function DraftsPage() {
 
   return (
     <div className="max-w-3xl mx-auto py-6 space-y-5">
+      <BackToDashboard />
       <div>
         <h1 className="text-headline-lg text-sovereign-navy">Brouillons à confirmer</h1>
         <p className="text-body-md text-on-surface-variant">

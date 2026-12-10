@@ -4,6 +4,7 @@ import { api } from '../../services/api';
 import * as outbox from '../../offline/outbox';
 import { flush, refreshCounts, retry, useOfflineStore } from '../../offline/sync';
 import { Button } from '../../components/ui/Button';
+import { BackToDashboard } from '../../components/layout/BackToDashboard';
 import { Input } from '../../components/ui/Input';
 
 const STATUS_LABELS: Record<string, string> = {
@@ -63,6 +64,7 @@ export function SyncPage() {
 
   return (
     <div className="max-w-3xl mx-auto py-6 space-y-6">
+      <BackToDashboard />
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-headline-lg text-sovereign-navy">Synchronisation</h1>
