@@ -1,12 +1,15 @@
 """Load a roster CSV of clinics and staff (format of make_placeholder_roster.py) into the database.
 
-The whole file is checked before anything is written: every territory must exist, every clinic
-must have exactly 1 doctor, 2 nurses, 2 maids and 1 civil registrar, and usernames, national IDs
+The whole file is checked before anything is written: every territory or city must exist, every
+clinic must have exactly 1 doctor, 2 nurses, 2 maids and 1 civil registrar, and usernames, national IDs
 and service numbers must be unique. Then everything is written in one transaction: all or nothing.
 
 Running it again is safe. Clinics are matched by code and staff by username: existing rows are
-updated, new ones created. Civil registrars are assigned to the clinic's territory, the others
-to the clinic. Every change is recorded in the audit log.
+updated, new ones created. Civil registrars are assigned to the clinic's territory or city, the
+others to the clinic. Every change is recorded in the audit log.
+
+Territory clinics are named "<territory> <number>". City clinics (hospitals) keep their own name.
+The optional column `commune` places a clinic in one of its area's communes or secteurs.
 
 New accounts get a one-time password (changed at first sign-in), written to --credentials.
 That file is the only copy: hand it out securely, then delete it. For a development database,
@@ -59,6 +62,7 @@ def validate(conn, rows):
         return [f"missing columns: {', '.join(missing)}"]
 
     areas = {r.id: r for r in conn.execute(text("SELECT id, name, kind FROM clinics.areas"))}
+    communes = {(a, n) for a, n in conn.execute(text("SELECT area_id, name FROM clinics.communes_sectors"))}
     clinics = defaultdict(list)
     for line, r in enumerate(rows, start=2):
         where = f"line {line}"
@@ -70,10 +74,10 @@ def validate(conn, rows):
         area = areas.get(r["territory_id"])
         if area is None:
             errors.append(f"{where}: unknown territory {r['territory_id']!r}")
-        elif area.kind != "TERRITORY":
-            errors.append(f"{where}: {area.name} is a city; clinics are created in territories only")
-        elif r["clinic_name"] and r["clinic_number"] and r["clinic_name"] != f"{area.name} {r['clinic_number']}":
+        elif area.kind == "TERRITORY" and r["clinic_name"] and r["clinic_number"] and r["clinic_name"] != f"{area.name} {r['clinic_number']}":
             errors.append(f"{where}: clinic name {r['clinic_name']!r} should be {area.name + ' ' + r['clinic_number']!r}")
+        if r.get("commune") and (r["territory_id"], r["commune"]) not in communes:
+            errors.append(f"{where}: no commune or secteur {r['commune']!r} in {r['territory_id']!r}")
         if r["employment_start_date"]:
             try:
                 date.fromisoformat(r["employment_start_date"])
@@ -84,7 +88,7 @@ def validate(conn, rows):
     for code, members in clinics.items():
         first = members[0][1]
         for line, r in members[1:]:
-            if (r["clinic_name"], r["territory_id"]) != (first["clinic_name"], first["territory_id"]):
+            if (r["clinic_name"], r["territory_id"], r.get("commune")) != (first["clinic_name"], first["territory_id"], first.get("commune")):
                 errors.append(f"line {line}: clinic {code} has a different name or territory than on line {members[0][0]}")
         counts = Counter(r["category"] for _, r in members)
         if counts != Counter(PER_CLINIC):
@@ -113,22 +117,32 @@ def load(conn, rows, test_password):
     clinic_ids = {}
     for code in dict.fromkeys(r["clinic_code"] for r in rows):
         r = next(x for x in rows if x["clinic_code"] == code)
-        values = {"name": r["clinic_name"], "code": code, "area_id": r["territory_id"]}
-        existing = conn.execute(text("SELECT id, name, area_id FROM clinics.clinics WHERE code = :code"),
-                                {"code": code}).first()
+        commune_id = r.get("commune") and conn.execute(text(
+            "SELECT id FROM clinics.communes_sectors WHERE area_id = :a AND name = :n"),
+            {"a": r["territory_id"], "n": r["commune"]}).scalar_one()
+        values = {"name": r["clinic_name"], "code": code, "area_id": r["territory_id"],
+                  "commune_sector_id": str(commune_id) if commune_id else None}
+        existing = conn.execute(text("SELECT id, name, area_id, commune_sector_id FROM clinics.clinics "
+                                     "WHERE code = :code"), {"code": code}).first()
         if existing is None:
-            clinic_id = conn.execute(text("INSERT INTO clinics.clinics (name, code, area_id) "
-                                          "VALUES (:name, :code, :area_id) RETURNING id"), values).scalar_one()
+            clinic_id = conn.execute(text("INSERT INTO clinics.clinics (name, code, area_id, commune_sector_id) "
+                                          "VALUES (:name, :code, :area_id, :commune_sector_id) RETURNING id"),
+                                     values).scalar_one()
             audit.record(conn, "CLINIC_CREATED", username=ACTOR, entity_type="clinic", entity_id=str(clinic_id),
                          details={**values, "via": "load_roster.py"})
             created_clinics += 1
         else:
             clinic_id = existing.id
-            if (existing.name, existing.area_id) != (values["name"], values["area_id"]):
-                conn.execute(text("UPDATE clinics.clinics SET name = :name, area_id = :area_id, updated_at = now() "
-                                  "WHERE id = :id"), {**values, "id": clinic_id})
+            old_commune = str(existing.commune_sector_id) if existing.commune_sector_id else None
+            if not r.get("commune"):  # no commune in the file: keep what the Administration app set
+                values["commune_sector_id"] = old_commune
+            if (existing.name, existing.area_id, old_commune) != (values["name"], values["area_id"],
+                                                                  values["commune_sector_id"]):
+                conn.execute(text("UPDATE clinics.clinics SET name = :name, area_id = :area_id, "
+                                  "commune_sector_id = :commune_sector_id, updated_at = now() WHERE id = :id"),
+                             {**values, "id": clinic_id})
                 audit.record(conn, "CLINIC_UPDATED", username=ACTOR, entity_type="clinic", entity_id=str(clinic_id),
-                             old={"name": existing.name, "area_id": existing.area_id},
+                             old={"name": existing.name, "area_id": existing.area_id, "commune_sector_id": old_commune},
                              details={**values, "via": "load_roster.py"})
                 updated_clinics += 1
         clinic_ids[code] = clinic_id
