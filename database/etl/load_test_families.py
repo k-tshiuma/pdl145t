@@ -10,17 +10,26 @@ registrar would have had time to handle are LEGALLY_VALIDATED with an act number
 of the last few weeks stay in PRE_REGISTRATION, waiting in the registrar's queue.
 Certificate PDFs are not written: the app generates them on first download.
 
-All rows carry local_id 'seed-<province>:...', so --remove deletes exactly what was loaded.
+With --area (a city or territory id, e.g. v-mbuji-mayi), only that area is used and the sizes
+are random unless given: over 1000 children, couples and some single mothers. Where the area
+has communes and quartiers in the address tables, each family gets one: communes weighted by
+reference/city_quarters.csv populations, quartiers at random. Families mostly use the clinic of
+their own commune when there is one.
+
+All rows carry local_id 'seed-<province or area>:...', so --remove deletes exactly what was loaded.
 Names, birth dates, NINs and phone numbers are invented (fixed random seed, reproducible).
 
 Usage (from the repository root):
   database/.venv/Scripts/python database/etl/load_test_families.py            # preview only
   database/.venv/Scripts/python database/etl/load_test_families.py --yes      # load
   database/.venv/Scripts/python database/etl/load_test_families.py --remove --yes
+  database/.venv/Scripts/python database/etl/load_test_families.py --area v-mbuji-mayi --yes
 """
 import argparse
+import csv
 import json
 import random
+import re
 import sys
 import unicodedata
 import uuid
@@ -35,6 +44,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import bcs_db  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
+QUARTERS = Path(__file__).resolve().parent / "reference" / "city_quarters.csv"
 
 # Luba (Tshiluba) family names common in the Kasaï; the second list is mostly given to women.
 NAMES = """KABEYA MUKENDI TSHIBANDA KALALA MBUYI ILUNGA KASONGO MULUMBA TSHIMANGA KANKU KAZADI MUTOMBO
@@ -111,24 +121,29 @@ class Gen:
         return lo + timedelta(days=self.r.randrange(max(1, (hi - lo).days)))
 
 
-def load_context(conn, province_code):
+def load_context(conn, province_code, area_id=None):
     prov = conn.execute("SELECT id, name, timezone FROM clinics.provinces WHERE code = %s",
                         [province_code]).fetchone()
     if not prov:
         raise SystemExit(f"no province with code {province_code}")
-    rows = conn.execute("""
-        SELECT a.id, a.name, c.id, c.name, c.timezone, s.id, s.username, s.category
+    # The whole province means its territories; a city is used only when asked for.
+    where, params = (("a.id = %s", [area_id]) if area_id
+                     else ("a.province_id = %s AND a.kind = 'TERRITORY'", [prov[0]]))
+    rows = conn.execute(f"""
+        SELECT a.id, a.name, a.kind, c.id, c.name, c.timezone, cs.name, s.id, s.username, s.category
         FROM clinics.areas a
         JOIN clinics.clinics c ON c.area_id = a.id AND c.status = 'ACTIVE'
+        LEFT JOIN clinics.communes_sectors cs ON cs.id = c.commune_sector_id
         JOIN personnel.staff_assignments sa ON sa.clinic_id = c.id AND sa.ends_on IS NULL
         JOIN personnel.staff s ON s.id = sa.staff_id AND s.status = 'ACTIVE'
-        WHERE a.province_id = %s
-        ORDER BY a.name, c.code, s.username""", [prov[0]]).fetchall()
+        WHERE {where}
+        ORDER BY a.name, c.code, s.username""", params).fetchall()
     areas = {}
-    for area_id, area_name, clinic_id, clinic_name, tz, staff_id, username, cat in rows:
-        a = areas.setdefault(area_id, {"id": area_id, "name": area_name, "clinics": {}, "registrars": []})
+    for a_id, a_name, kind, clinic_id, clinic_name, tz, commune, staff_id, username, cat in rows:
+        a = areas.setdefault(a_id, {"id": a_id, "name": a_name, "kind": kind, "clinics": {},
+                                    "registrars": [], "communes": []})
         c = a["clinics"].setdefault(clinic_id, {"id": clinic_id, "name": clinic_name, "tz": tz,
-                                                "clinical": [], "maids": []})
+                                                "commune": commune, "clinical": [], "maids": []})
         (c["maids"] if cat == "MAID" else c["clinical"]).append((staff_id, username))
     for area_id, staff_id, username in conn.execute("""
             SELECT sa.area_id, s.id, s.username FROM personnel.staff s
@@ -140,7 +155,20 @@ def load_context(conn, province_code):
         a["clinics"] = [c for c in a["clinics"].values() if c["clinical"]]
     areas = {k: a for k, a in areas.items() if a["clinics"] and a["registrars"]}
     if not areas:
-        raise SystemExit(f"{province_code}: no territory with active clinic staff and a civil registrar")
+        raise SystemExit(f"{area_id or province_code}: no area with active clinic staff and a civil registrar")
+    weights = {}
+    with QUARTERS.open(newline="", encoding="utf-8-sig") as f:
+        for r in csv.DictReader(f):
+            weights[(r["area_id"], r["commune"])] = int(r["commune_population"] or 0) or 1
+    for cs_id, a_id, commune, vq_id, quarter in conn.execute("""
+            SELECT cs.id, cs.area_id, cs.name, vq.id, vq.name FROM clinics.communes_sectors cs
+            JOIN clinics.villages_quarters vq ON vq.commune_sector_id = cs.id
+            WHERE cs.area_id = ANY(%s) ORDER BY cs.name, vq.name""", [list(areas)]):
+        communes = areas[a_id]["communes"]
+        if not communes or communes[-1]["id"] != cs_id:
+            communes.append({"id": cs_id, "name": commune, "quarters": [],
+                             "weight": weights.get((a_id, commune), 1)})
+        communes[-1]["quarters"].append((vq_id, quarter))
     nins = [n for (n,) in conn.execute("SELECT nin FROM family.parents WHERE nin IS NOT NULL")]
     return {"province_id": prov[0], "province_name": prov[1], "areas": list(areas.values()), "nins": nins}
 
@@ -164,7 +192,16 @@ def generate(ctx, args):
     now = datetime.now(ZoneInfo("UTC"))
     g = Gen(rnd, today, ctx["nins"])
     start = today - timedelta(days=int(365.25 * 18) - 1)
-    marker = f"seed-{args.province.lower()}"
+    marker = args.marker
+    if args.area:  # random sizes unless given
+        args.children = args.children or rnd.randint(1001, 1600)
+        args.single_mothers = args.single_mothers or rnd.randint(20, 45)
+        args.unknown_fathers = args.unknown_fathers or args.single_mothers + rnd.randint(0, args.single_mothers)
+        if not args.parents:
+            couples = round((args.children - args.unknown_fathers) / rnd.uniform(5.0, 6.5))
+            args.parents = 2 * couples + args.single_mothers
+    if not args.single_mothers <= args.unknown_fathers <= 2 * args.single_mothers:
+        raise SystemExit("--unknown-fathers must be between --single-mothers and twice that")
     singles_total = args.unknown_fathers
     singles = args.single_mothers
     couples = (args.parents - singles) // 2
@@ -178,7 +215,7 @@ def generate(ctx, args):
 
     parents, children = [], []
 
-    def make_parent(female, bdate, area, civil, ref):
+    def make_parent(female, bdate, area, civil, ref, home):
         first = rnd.choice(FIRST_F if female else FIRST_M)
         last = g.family_name(female)
         post = rnd.choice([n for n in NAMES + (NAMES_F if female else []) if n != last])
@@ -188,7 +225,11 @@ def generate(ctx, args):
             "birth_date": bdate, "gender": "F" if female else "M", "civil_status": civil,
             "email": None, "phone": g.phone() if rnd.random() < 0.7 else None,
             "profession": rnd.choice(JOBS_F if female else JOBS_M),
-            "address_territory": area["name"], "address_province": ctx["province_name"],
+            "address_territory": area["name"] if area["kind"] == "TERRITORY" else None,
+            "address_city": area["name"] if area["kind"] == "CITY" else None,
+            "address_province": ctx["province_name"], "address_commune_sector": None,
+            "commune_sector_id": None, "address_quarter_village": None, "village_quarter_id": None,
+            "address_number": None, **home,
             "territory_id": area["id"], "province_id": ctx["province_id"], "local_id": f"{marker}:{ref}",
         }
         if p["phone"] and rnd.random() < 0.08:
@@ -196,12 +237,13 @@ def generate(ctx, args):
         parents.append(p)
         return p
 
-    def make_children(n, mother, father, area, ref_base, family_last):
+    def make_children(n, mother, father, area, ref_base, family_last, commune):
         """n children for one mother; returns them (dates already within 0-18 years)."""
         twins = min(n // 2, sum(1 for _ in range(n - 1) if rnd.random() < TWIN_RATE))
         dates = g.pregnancy_dates(n - twins, start)
         twin_at = set(rnd.sample(range(len(dates)), twins))
-        home = rnd.choice(area["clinics"])
+        home = rnd.choice([c for c in area["clinics"] if commune and c["commune"] == commune]
+                          or area["clinics"])
         used_first, kids = set(), []
         for i, d in enumerate(dates):
             size = 2 if i in twin_at else 1
@@ -233,18 +275,26 @@ def generate(ctx, args):
         single = f >= couples
         area = rnd.choice(ctx["areas"])
         n = single_counts[f - couples] if single else counts[f]
+        home, commune = {}, None
+        if area["communes"]:
+            cs = rnd.choices(area["communes"], weights=[c["weight"] for c in area["communes"]])[0]
+            vq = rnd.choice(cs["quarters"])
+            commune = cs["name"]
+            home = {"address_commune_sector": cs["name"], "commune_sector_id": cs["id"],
+                    "address_quarter_village": vq[1], "village_quarter_id": vq[0],
+                    "address_number": str(rnd.randint(1, 250)) if rnd.random() < 0.6 else None}
         # Dates first (pregnancies), then parents old enough for all of them.
         pref += 1
         mref = f"P{pref:04d}"
         mother = make_parent(True, None, area,
                              rnd.choice(["celibataire"] * 6 + ["divorce", "veuf"]) if single
-                             else ("marie" if rnd.random() < 0.85 else "celibataire"), mref)
+                             else ("marie" if rnd.random() < 0.85 else "celibataire"), mref, home)
         father = None
         if not single:
             pref += 1
-            father = make_parent(False, None, area, mother["civil_status"], f"P{pref:04d}")
+            father = make_parent(False, None, area, mother["civil_status"], f"P{pref:04d}", home)
         kids = make_children(n, mother, father, area, f"C{f + 1:03d}",
-                             father["last_name"] if father else None)
+                             father["last_name"] if father else None, commune)
         first, last = kids[0]["birth_datetime"].date(), kids[-1]["birth_datetime"].date()
         mother["birth_date"] = g.birth_date_for(first, last, 16, 45, young=17, old=30)
         if father:
@@ -302,11 +352,14 @@ def assign_numbers(conn, children, province_code):
 def insert(conn, parents, children, marker, province_code):
     conn.cursor().executemany("""
         INSERT INTO family.parents (id, nin, first_names, last_name, post_names, birth_date, gender,
-            civil_status, email, phone, profession, address_territory, address_province, territory_id,
+            civil_status, email, phone, profession, address_number, address_quarter_village,
+            address_commune_sector, address_territory, address_city, address_province, village_quarter_id,
+            commune_sector_id, territory_id,
             province_id, created_by, updated_by, sync_status, local_id, created_at, updated_at)
         VALUES (%(id)s, %(nin)s, %(first_names)s, %(last_name)s, %(post_names)s, %(birth_date)s, %(gender)s,
-            %(civil_status)s, %(email)s, %(phone)s, %(profession)s, %(address_territory)s, %(address_province)s,
-            %(territory_id)s, %(province_id)s, %(created_by)s, %(created_by)s, 'SYNCED', %(local_id)s,
+            %(civil_status)s, %(email)s, %(phone)s, %(profession)s, %(address_number)s,
+            %(address_quarter_village)s, %(address_commune_sector)s, %(address_territory)s, %(address_city)s,
+            %(address_province)s, %(village_quarter_id)s, %(commune_sector_id)s, %(territory_id)s, %(province_id)s, %(created_by)s, %(created_by)s, 'SYNCED', %(local_id)s,
             %(created_at)s, %(created_at)s)""", parents)
     cur = conn.cursor()
     cur.executemany("""
@@ -334,7 +387,7 @@ def insert(conn, parents, children, marker, province_code):
                           registrar_id=k["registrar"][0] if k["legal_at"] else None,
                           updated=k["legal_at"] or k["validated_at"]) for k in children])
     audit(conn, "TEST_DATA_LOADED", marker, {
-        "province": province_code, "parents": len(parents), "children": len(children),
+        "province": province_code, "areas": sorted({k["area"]["id"] for k in children}), "parents": len(parents), "children": len(children),
         "father_unknown": sum(k["father_unknown"] for k in children)})
 
 
@@ -350,7 +403,8 @@ def export_xlsx(parents, children, out_dir):
     from openpyxl.styles import Font
     out_dir.mkdir(parents=True, exist_ok=True)
     pcols = ["parent_ref", "nin", "last_name", "post_names", "first_names", "birth_date", "gender",
-             "civil_status", "phone", "email", "profession", "address_territory", "address_province"]
+             "civil_status", "phone", "email", "profession", "address_number", "address_quarter_village",
+             "address_commune_sector", "address_territory", "address_city", "address_province"]
     ccols = ["child_ref", "system_id", "last_name", "post_names", "first_names", "birth_datetime", "birth_place",
              "gender", "birth_type", "birth_order", "mother_ref", "father_ref", "father_unknown",
              "father_unknown_reason", "territory", "clinic", "registered_by", "certificate_status", "act_number"]
@@ -380,20 +434,28 @@ def export_xlsx(parents, children, out_dir):
 
 def summary(parents, children):
     by_area = defaultdict(lambda: [0, 0])
+    parents_by_id = {p["id"]: p for p in parents}
+    place = lambda p: p["address_commune_sector"] or p["address_territory"] or p["address_city"]  # noqa: E731
     for p in parents:
-        by_area[p["address_territory"]][0] += 1
+        by_area[place(p)][0] += 1
     for k in children:
-        by_area[k["area"]["name"]][1] += 1
+        by_area[place(parents_by_id[k["mother_id"]])][1] += 1
     print(f"  parents: {len(parents)} ({sum(p['gender'] == 'M' for p in parents)} fathers, "
           f"{sum(p['gender'] == 'F' for p in parents)} mothers)")
     print(f"  children: {len(children)}, father unknown: {sum(k['father_unknown'] for k in children)}, "
           f"twins: {sum(k['birth_type'] == 'TWIN' for k in children)}")
     print(f"  born {min(k['birth_datetime'] for k in children):%Y-%m-%d} .. "
           f"{max(k['birth_datetime'] for k in children):%Y-%m-%d}")
+    clinics = defaultdict(int)
+    for k in children:
+        clinics[k["clinic"]["name"]] += 1
     legal = sum(1 for k in children if k["legal_at"])
     print(f"  certificates: {legal} legally validated, {len(children) - legal} waiting for the civil registrar")
     for name, (np, nc) in sorted(by_area.items()):
         print(f"    {name:20} {np:4} parents {nc:5} children")
+    if len(clinics) <= 10:
+        for name, n in sorted(clinics.items()):
+            print(f"    born at {name}: {n}")
 
 
 def remove(conn, marker, yes):
@@ -412,30 +474,42 @@ def remove(conn, marker, yes):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--province", default="KAO", help="province code (default KAO)")
-    ap.add_argument("--parents", type=int, default=300)
-    ap.add_argument("--single-mothers", type=int, default=30)
-    ap.add_argument("--children", type=int, default=1000)
-    ap.add_argument("--unknown-fathers", type=int, default=33, help="children of the single mothers")
+    ap.add_argument("--area", help="one city or territory id instead of the whole province (random sizes)")
+    ap.add_argument("--parents", type=int)
+    ap.add_argument("--single-mothers", type=int)
+    ap.add_argument("--children", type=int)
+    ap.add_argument("--unknown-fathers", type=int, help="children of the single mothers")
     ap.add_argument("--seed", type=int, default=145)
     ap.add_argument("--remove", action="store_true", help="delete what a previous run loaded")
     ap.add_argument("--yes", action="store_true", help="really write to the database")
     args = ap.parse_args()
     args.province = args.province.upper()
-    if not args.single_mothers <= args.unknown_fathers <= 2 * args.single_mothers:
-        raise SystemExit("--unknown-fathers must be between --single-mothers and twice that")
+    if not args.area:  # whole-province defaults
+        for k, v in {"parents": 300, "single_mothers": 30, "children": 1000, "unknown_fathers": 33}.items():
+            if getattr(args, k) is None:
+                setattr(args, k, v)
 
     with psycopg.connect(bcs_db.conninfo()) as conn:
-        marker = f"seed-{args.province.lower()}"
+        if args.area:
+            row = conn.execute("SELECT a.name, p.code FROM clinics.areas a JOIN clinics.provinces p "
+                               "ON p.id = a.province_id WHERE a.id = %s", [args.area]).fetchone()
+            if not row:
+                raise SystemExit(f"unknown area {args.area!r}")
+            args.province = row[1]
+            label = re.sub(r"[^a-z0-9]", "", ascii_lower(row[0]))
+        else:
+            label = args.province.lower()
+        marker = args.marker = f"seed-{label}"
         if args.remove:
             return remove(conn, marker, args.yes)
         if conn.execute("SELECT 1 FROM family.parents WHERE local_id LIKE %s LIMIT 1", [marker + ":%"]).fetchone():
             raise SystemExit(f"{marker} data is already loaded; remove it first with --remove --yes")
-        ctx = load_context(conn, args.province)
+        ctx = load_context(conn, args.province, args.area)
         parents, children, marker = generate(ctx, args)
         assign_numbers(conn, children, args.province)
-        print(f"{ctx['province_name']} ({args.province}):")
+        print(f"{ctx['province_name']} ({args.province})" + (f", {ctx['areas'][0]['name']}" if args.area else "") + ":")
         summary(parents, children)
-        export_xlsx(parents, children, ROOT / ".run-logs" / f"test-families-{args.province.lower()}")
+        export_xlsx(parents, children, ROOT / ".run-logs" / f"test-families-{label}")
         if not args.yes:
             print("nothing loaded; rerun with --yes")
             return
