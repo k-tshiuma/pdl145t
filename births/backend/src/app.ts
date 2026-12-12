@@ -36,6 +36,8 @@ import { createParentRoutes } from './routes/parents.routes';
 import { createBirthRoutes } from './routes/births.routes';
 import { createGeoRoutes } from './routes/geo.routes';
 import { createDashboardRoutes } from './routes/dashboard.routes';
+import { createRecordsRoutes } from './routes/records.routes';
+import { RecordsService } from './services/records.service';
 import { createPublicRoutes } from './routes/public.routes';
 import { createRegistryRoutes } from './routes/registry.routes';
 import { RegistryService } from './services/registry.service';
@@ -124,6 +126,7 @@ export function createApp() {
   app.use('/api/births', createBirthRoutes(birthsController));
   app.use('/api/geo', createGeoRoutes());
   app.use('/api/dashboard', createDashboardRoutes(dashboardController));
+  app.use('/api/records', createRecordsRoutes(new RecordsService(db)));
   // Civil registrars: legal validation of the certificates of their territory or city.
   app.use('/api/registry', createRegistryRoutes(new RegistryService(db, pdfService), pdfService));
   // Clinics: acts refused by the registrar, corrected and sent back, or cancelled.
