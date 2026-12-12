@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { Search, UserPlus } from 'lucide-react';
+import { Search, UserPlus, IdCard, UserRound } from 'lucide-react';
 import { Input } from '../../../components/ui/Input';
 import { Button } from '../../../components/ui/Button';
+import { Card, Notice, SectionCard } from '../../../components/ui/Card';
+import { Avatar, StepTitle } from '../../../components/ui/Display';
 import { useBirthDraftStore } from '../../../stores/birth-draft.store';
 import { api } from '../../../services/api';
 import { useConnectivityStore } from '../../../stores/connectivity.store';
@@ -65,20 +67,18 @@ export function SearchParentsStep({ onNext }: SearchParentsStepProps) {
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-headline-lg text-sovereign-navy">Recherche des parents</h2>
-        <p className="text-body-md text-on-surface-variant mt-1">
-          Recherchez si les parents sont déjà enregistrés dans le système.
-        </p>
-      </div>
+    <div className="space-y-5">
+      <StepTitle title="Recherche des parents">
+        Recherchez si les parents sont déjà enregistrés dans le système.
+      </StepTitle>
 
       {/* Formulaire de recherche */}
-      <div className="bg-white border border-border-struct rounded-lg p-4 space-y-4">
+      <SectionCard title="Rechercher" icon={<Search />}>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Input
             label="Numéro d'Identité"
             isIdField
+            icon={<IdCard />}
             placeholder="123456789"
             value={searchNin}
             onChange={(e) => setSearchNin(e.target.value)}
@@ -86,53 +86,58 @@ export function SearchParentsStep({ onNext }: SearchParentsStepProps) {
           />
           <Input
             label="Nom de famille"
+            icon={<UserRound />}
             placeholder="Nom du parent"
             value={searchName}
             onChange={(e) => setSearchName(e.target.value)}
           />
         </div>
 
-        <Button onClick={handleSearch} loading={loading} disabled={offline} className="gap-2">
+        <Button onClick={handleSearch} loading={loading} disabled={offline} className="gap-2 w-full sm:w-auto">
           <Search className="w-5 h-5" />
           Rechercher
         </Button>
-      </div>
+      </SectionCard>
 
       {/* Résultats */}
       {(searchError || offline) && (
-        <div className="bg-golden-yellow/20 border border-golden-yellow rounded-lg p-3 text-body-sm" role="status">
+        <Notice tone="warn" role="status">
           {searchError ?? "Hors ligne : la recherche n'est pas disponible. Saisissez les parents : les doublons seront vérifiés à l'envoi."}
-        </div>
+        </Notice>
       )}
 
       {searched && (
         <div className="space-y-3">
-          <h3 className="text-headline-sm text-on-surface">
+          <h3 className="text-headline-sm font-bold text-heading">
             {results.length} résultat{results.length !== 1 ? 's' : ''} trouvé{results.length !== 1 ? 's' : ''}
           </h3>
 
           {results.map((parent) => (
-            <div
+            <Card
               key={parent.id}
-              className="bg-white border border-border-struct rounded-lg p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+              className="p-4 flex flex-col sm:flex-row sm:items-center gap-3"
             >
-              <div>
-                <p className="text-body-lg font-semibold text-ink">
-                  {parent.first_names} {parent.last_name}
-                </p>
-                {parent.nin && (
-                  <p className="text-body-sm text-on-surface-variant font-id">Numéro d'Identité : {parent.nin}</p>
-                )}
-                {parent.birth_date && (
-                  <p className="text-body-sm text-on-surface-variant">
-                    Né(e) le {new Date(parent.birth_date).toLocaleDateString('fr-FR')}
+              <div className="flex items-center gap-3 flex-1 min-w-0">
+                <Avatar name={`${parent.first_names} ${parent.last_name}`} />
+                <div className="min-w-0">
+                  <p className="text-body-lg font-bold text-heading">
+                    {parent.first_names} {parent.last_name}
                   </p>
-                )}
+                  {parent.nin && (
+                    <p className="text-body-sm text-muted font-id">Numéro d'Identité : {parent.nin}</p>
+                  )}
+                  {parent.birth_date && (
+                    <p className="text-body-sm text-muted">
+                      Né(e) le {new Date(parent.birth_date).toLocaleDateString('fr-FR')}
+                    </p>
+                  )}
+                </div>
               </div>
               <div className="flex gap-2">
                 <Button
                   variant="secondary"
                   size="sm"
+                  className="flex-1 sm:flex-none"
                   onClick={() => { selectParent(parent, 'father'); onNext(); }}
                 >
                   Père
@@ -140,26 +145,27 @@ export function SearchParentsStep({ onNext }: SearchParentsStepProps) {
                 <Button
                   variant="secondary"
                   size="sm"
+                  className="flex-1 sm:flex-none"
                   onClick={() => { selectParent(parent, 'mother'); onNext(); }}
                 >
                   Mère
                 </Button>
               </div>
-            </div>
+            </Card>
           ))}
         </div>
       )}
 
       {/* Bouton nouveau parent */}
-      <div className="border-t border-border-struct pt-4 flex flex-col gap-3">
-        <p className="text-body-sm text-on-surface-variant">
+      <Card className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-3">
+        <p className="flex-1 text-body-md text-heading">
           Parent non trouvé ? Passez à l'étape suivante pour l'enregistrer.
         </p>
         <Button variant="info" onClick={onNext} className="gap-2">
           <UserPlus className="w-5 h-5" />
           Continuer sans recherche
         </Button>
-      </div>
+      </Card>
     </div>
   );
 }

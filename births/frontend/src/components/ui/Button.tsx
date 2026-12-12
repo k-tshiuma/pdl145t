@@ -3,7 +3,7 @@ import { clsx } from 'clsx';
 import { Loader2 } from 'lucide-react';
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'info';
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'danger-outline' | 'info';
   size?: 'sm' | 'md' | 'lg';
   loading?: boolean;
   fullWidth?: boolean;
@@ -11,9 +11,9 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 /**
- * Bouton — Design System "Sovereign Clinical & Civil Infrastructure"
- * Min height: 52px (sm), 56px (md/lg) conformément au DESIGN.md
- * Radius: 4px, pas de box-shadow
+ * Bouton — pill-shaped (DESIGN.md).
+ * Primary: accent-600 fill with white text (4.84:1). Secondary: outlined pill.
+ * Danger stays red: the accent never stands for a refusal or a legal state.
  */
 export function Button({
   variant = 'primary',
@@ -28,23 +28,21 @@ export function Button({
   return (
     <button
       className={clsx(
-        // Base
-        'inline-flex items-center justify-center font-semibold rounded-full transition-transform duration-200 active:scale-[0.98]',
-        'focus:outline-none focus:ring-2 focus:ring-offset-2',
-        'disabled:opacity-50 disabled:cursor-not-allowed',
-        'shadow-soft',
+        'inline-flex items-center justify-center font-semibold rounded-pill transition duration-200 active:scale-[0.98]',
+        'focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2',
+        'disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100',
 
-        // Sizes
         size === 'sm' && 'min-h-[44px] px-4 text-body-sm',
         size === 'md' && 'min-h-[52px] px-6 text-body-md',
         size === 'lg' && 'min-h-[56px] px-8 text-body-lg',
 
-        // Variants
-        variant === 'primary' && 'bg-gradient-pink-red text-white hover:opacity-90 focus:ring-brand-purple border-none',
-        variant === 'secondary' && 'bg-white border border-gray-200 text-primary-text hover:bg-gray-50 focus:ring-brand-purple',
-        variant === 'ghost' && 'bg-transparent text-secondary-text shadow-none hover:bg-gray-100 focus:ring-brand-purple',
-        variant === 'danger' && 'bg-gradient-crimson text-white hover:opacity-90 focus:ring-red-400 border-none',
-        variant === 'info' && 'bg-gradient-blue text-white hover:opacity-90 focus:ring-blue-400 border-none',
+        variant === 'primary' && 'bg-accent-600 text-white shadow-float hover:bg-accent-700 focus-visible:ring-accent-600',
+        (variant === 'secondary' || variant === 'info') &&
+          'bg-white border-[1.5px] border-line-strong text-heading hover:bg-subtle focus-visible:ring-accent-600',
+        variant === 'ghost' && 'bg-transparent text-muted hover:bg-subtle hover:text-heading focus-visible:ring-accent-600',
+        variant === 'danger' && 'bg-danger-fg text-white hover:bg-[#991B1B] focus-visible:ring-danger-fg',
+        variant === 'danger-outline' &&
+          'bg-white border-[1.5px] border-danger-fg text-danger-fg hover:bg-danger-bg focus-visible:ring-danger-fg',
 
         fullWidth && 'w-full',
         className

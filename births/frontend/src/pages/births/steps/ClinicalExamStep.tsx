@@ -3,6 +3,10 @@ import { Input } from '../../../components/ui/Input';
 import { RadioGroup } from '../../../components/ui/RadioGroup';
 
 import { useBirthDraftStore } from '../../../stores/birth-draft.store';
+import { ValueInput } from '../../../components/ui/ValueInput';
+import { SectionCard } from '../../../components/ui/Card';
+import { StepTitle } from '../../../components/ui/Display';
+import { Stethoscope, HeartPulse, Droplet, Activity, Timer, CalendarClock, UserRound } from 'lucide-react';
 
 interface ClinicalExamStepProps {
   onNext: () => void;
@@ -29,13 +33,10 @@ export function ClinicalExamStep({ onNext }: ClinicalExamStepProps) {
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-headline-lg text-sovereign-navy">Examen clinique</h2>
-        <p className="text-body-md text-on-surface-variant mt-1">
-          Résultats de l'examen clinique du nouveau-né.
-        </p>
-      </div>
+    <div className="space-y-4">
+      <StepTitle title="Examen clinique">
+        Résultats de l'examen clinique du nouveau-né.
+      </StepTitle>
 
       {/* Avertissement médical */}
       <div className="provisoire-banner">
@@ -43,10 +44,9 @@ export function ClinicalExamStep({ onNext }: ClinicalExamStepProps) {
         Ce formulaire enregistre uniquement les données brutes sans interprétation automatique.
       </div>
 
-      <form id="step-form" onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+      <form id="step-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         {/* Examen physique général */}
-        <div className="bg-[#0B3C5D] border-none rounded-xl p-4 space-y-4 [&_label]:!text-white [&_p]:!text-white/80">
-          <h3 className="text-headline-sm font-bold text-white">Examen physique général</h3>
+        <SectionCard title="Examen physique général" icon={<Stethoscope />}>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <RadioGroup
               label="Réalisé"
@@ -59,90 +59,101 @@ export function ClinicalExamStep({ onNext }: ClinicalExamStepProps) {
             <Input
               label="Date et heure de l'examen"
               type="datetime-local"
+              icon={<CalendarClock />}
               {...register('exam_date')}
             />
           </div>
           <Input
             label="Professionnel ayant réalisé l'examen"
+            icon={<UserRound />}
             {...register('exam_professional')}
           />
           <Input
             label="Observations / Résultats"
             {...register('physical_exam_notes')}
           />
-        </div>
+        </SectionCard>
 
-        {/* Score d'Apgar */}
-        <div className="bg-[#089083] border-none rounded-xl p-4 space-y-4 [&_label]:!text-white [&_p]:!text-white/80">
-          <h3 className="text-headline-sm font-bold text-white">Score d'Apgar</h3>
-          <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+          {/* Score d'Apgar */}
+          <SectionCard title="Score d'Apgar" icon={<HeartPulse />}>
+            <div className="grid grid-cols-1 gap-3">
+              <ValueInput
+                label="Apgar à 1 minute"
+                icon={<Timer />}
+                unit="/10"
+                type="number"
+                min={0}
+                max={10}
+                placeholder="0-10"
+                {...register('apgar_1min')}
+              />
+              <ValueInput
+                label="Apgar à 5 minutes"
+                icon={<Timer />}
+                unit="/10"
+                type="number"
+                min={0}
+                max={10}
+                placeholder="0-10"
+                {...register('apgar_5min')}
+              />
+            </div>
             <Input
-              label="Apgar à 1 minute"
+              label="Notes Apgar"
+              placeholder="Observations..."
+              {...register('apgar_notes')}
+            />
+          </SectionCard>
+
+          {/* Oxymétrie de pouls */}
+          <SectionCard title="Oxymétrie de pouls" icon={<Activity />}>
+            <ValueInput
+              label="SpO₂ (%)"
+              icon={<Activity />}
+              unit="%"
               type="number"
               min={0}
-              max={10}
-              placeholder="0-10"
-              {...register('apgar_1min')}
+              max={100}
+              placeholder="ex: 97"
+              {...register('pulse_oximetry_value')}
             />
             <Input
-              label="Apgar à 5 minutes"
-              type="number"
-              min={0}
-              max={10}
-              placeholder="0-10"
-              {...register('apgar_5min')}
+              label="Notes"
+              {...register('pulse_oximetry_notes')}
             />
-          </div>
-          <Input
-            label="Notes Apgar"
-            placeholder="Observations..."
-            {...register('apgar_notes')}
-          />
+          </SectionCard>
         </div>
 
         {/* Groupe sanguin */}
-        <div className="bg-[#F2A900] border-none rounded-xl p-4 space-y-4 [&_label]:!text-white [&_p]:!text-white/80">
-          <h3 className="text-headline-sm font-bold text-white">Groupe sanguin</h3>
-          <div className="grid grid-cols-2 gap-4">
-            <RadioGroup
-              label="Groupe"
-              options={[
-                { value: 'A', label: 'A' },
-                { value: 'B', label: 'B' },
-                { value: 'AB', label: 'AB' },
-                { value: 'O', label: 'O' },
-                { value: 'UNKNOWN', label: 'Non déterminé' },
-              ]}
-              {...register('blood_group')}
-            />
-            <RadioGroup
-              label="Rhésus"
-              options={[
-                { value: 'POS', label: 'Rh+' },
-                { value: 'NEG', label: 'Rh-' },
-                { value: 'UNKNOWN', label: 'Non déterminé' },
-              ]}
-              {...register('blood_rhesus')}
-            />
+        <SectionCard title="Groupe sanguin" icon={<Droplet />}>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="bg-subtle rounded-tile p-4">
+              <RadioGroup
+                label="Groupe"
+                options={[
+                  { value: 'A', label: 'A' },
+                  { value: 'B', label: 'B' },
+                  { value: 'AB', label: 'AB' },
+                  { value: 'O', label: 'O' },
+                  { value: 'UNKNOWN', label: 'Non déterminé' },
+                ]}
+                {...register('blood_group')}
+              />
+            </div>
+            <div className="bg-subtle rounded-tile p-4">
+              <RadioGroup
+                label="Rhésus"
+                options={[
+                  { value: 'POS', label: 'Rh+' },
+                  { value: 'NEG', label: 'Rh-' },
+                  { value: 'UNKNOWN', label: 'Non déterminé' },
+                ]}
+                {...register('blood_rhesus')}
+              />
+            </div>
           </div>
-        </div>
-
-        {/* Oxymétrie de pouls */}
-        <div className="bg-[#6D615C] border-none rounded-xl p-4 space-y-4 [&_label]:!text-white [&_p]:!text-white/80">
-          <h3 className="text-headline-sm font-bold text-white">Oxymétrie de pouls</h3>
-          <Input
-            label="SpO₂ (%)"
-            type="number"
-            min={0}
-            max={100}
-            placeholder="ex: 97"
-            {...register('pulse_oximetry_value')}
-          />
-          <Input
-            label="Notes"
-            {...register('pulse_oximetry_notes')}
-          />
-        </div>
+        </SectionCard>
       </form>
     </div>
   );

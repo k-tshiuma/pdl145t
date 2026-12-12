@@ -1,6 +1,7 @@
 import React from 'react';
 import { clsx } from 'clsx';
 import { ChevronDown } from 'lucide-react';
+import { fieldClass } from './Input';
 
 interface SelectOption {
   value: string;
@@ -23,10 +24,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
       <div className="space-y-1.5">
         <label
           htmlFor={selectId}
-          className={clsx(
-            'block text-label-lg text-on-surface',
-            required && 'required-dot'
-          )}
+          className={clsx('block text-body-sm font-semibold text-heading', required && 'required-dot')}
         >
           {label}
         </label>
@@ -35,17 +33,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
           <select
             ref={ref}
             id={selectId}
-            className={clsx(
-              'w-full min-h-touch px-4 py-3 pr-10 appearance-none',
-              'border rounded bg-white text-body-md text-ink',
-              'focus:outline-none focus:ring-2 focus:ring-congo-azure focus:border-congo-azure',
-              'disabled:bg-surface-container-low disabled:text-on-surface-variant',
-              'elevation-none',
-              error
-                ? 'border-republican-crimson focus:ring-republican-crimson'
-                : 'border-border-struct',
-              className
-            )}
+            className={clsx(fieldClass(error), 'pr-10 appearance-none', className)}
             aria-invalid={!!error}
             {...props}
           >
@@ -60,11 +48,11 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
               </option>
             ))}
           </select>
-          <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-on-surface-variant pointer-events-none" />
+          <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted pointer-events-none" />
         </div>
 
         {error && (
-          <p className="text-body-sm text-republican-crimson" role="alert">
+          <p className="text-body-sm font-medium text-danger-fg" role="alert">
             {error}
           </p>
         )}

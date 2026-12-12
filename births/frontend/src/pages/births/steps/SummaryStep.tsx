@@ -1,6 +1,8 @@
 import { useBirthDraftStore } from '../../../stores/birth-draft.store';
 import { useState } from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Baby, UserRound } from 'lucide-react';
+import { SectionCard, Notice } from '../../../components/ui/Card';
+import { StepTitle } from '../../../components/ui/Display';
 import { nowWithOffset, parentRef, submitRegistration } from '../../../offline/submit';
 
 /**
@@ -61,22 +63,19 @@ export function SummaryStep() {
   };
 
   return (
-    <form id="step-form" onSubmit={(e) => { e.preventDefault(); handleConfirm(); }} className="space-y-6">
-      <div>
-        <h2 className="text-headline-lg text-sovereign-navy">Récapitulatif</h2>
-        <p className="text-body-md text-on-surface-variant mt-1">
-          Vérifiez les informations avant de valider l'enregistrement.
-        </p>
-      </div>
+    <form id="step-form" onSubmit={(e) => { e.preventDefault(); handleConfirm(); }} className="space-y-4">
+      <StepTitle title="Récapitulatif">
+        Vérifiez les informations avant de valider l'enregistrement.
+      </StepTitle>
 
       {error && (
-        <div className="bg-error-container text-error p-4 rounded-lg text-body-md font-medium border border-error/50">
+        <Notice tone="danger" className="text-body-md font-medium">
           ⚠️ {error}
-        </div>
+        </Notice>
       )}
 
       {/* Résumé enfant */}
-      <SummarySection title="Nouveau-né" colorClass="bg-[#0B3C5D]">
+      <SummarySection title="Nouveau-né" icon={<Baby />}>
         <SummaryField label="Nom complet" value={`${store.childData?.first_names ?? ''} ${store.childData?.last_name ?? ''} ${store.childData?.post_names ?? ''}`.replace(/\s+/g, ' ').trim() || 'Non renseigné'} />
         <SummaryField label="Date/heure de naissance" value={store.childData?.birth_datetime ?? 'Non renseigné'} />
         <SummaryField label="Sexe" value={store.childData?.gender ?? 'Non renseigné'} />
@@ -84,12 +83,11 @@ export function SummaryStep() {
       </SummarySection>
 
       {/* Résumé père */}
-      <SummarySection title="Père" colorClass="bg-[#089083]">
+      <SummarySection title="Père" icon={<UserRound />}>
         {store.fatherUnknown ? (
-          <div className="flex items-center gap-2 text-white/90">
-            <AlertTriangle className="w-4 h-4" />
+          <Notice tone="warn" icon={<AlertTriangle />}>
             <span className="text-body-md">Père inconnu — ⚠️ À valider par l'autorité compétente</span>
-          </div>
+          </Notice>
         ) : (
           <>
             <SummaryField label="Nom complet" value={`${store.fatherData?.first_names ?? ''} ${store.fatherData?.last_name ?? ''} ${store.fatherData?.post_names ?? ''}`.replace(/\s+/g, ' ').trim() || 'Non renseigné'} />
@@ -99,12 +97,11 @@ export function SummaryStep() {
       </SummarySection>
 
       {/* Résumé mère */}
-      <SummarySection title="Mère" colorClass="bg-[#F2A900]">
+      <SummarySection title="Mère" icon={<UserRound />}>
         {store.motherUnknown ? (
-          <div className="flex items-center gap-2 text-white/90">
-            <AlertTriangle className="w-4 h-4" />
+          <Notice tone="warn" icon={<AlertTriangle />}>
             <span className="text-body-md">Mère inconnue — ⚠️ À valider par l'autorité compétente</span>
-          </div>
+          </Notice>
         ) : (
           <>
             <SummaryField label="Nom complet" value={`${store.motherData?.first_names ?? ''} ${store.motherData?.last_name ?? ''} ${store.motherData?.post_names ?? ''}`.replace(/\s+/g, ' ').trim() || 'Non renseigné'} />
@@ -121,20 +118,19 @@ export function SummaryStep() {
   );
 }
 
-function SummarySection({ title, children, colorClass }: { title: string; children: React.ReactNode; colorClass: string }) {
+function SummarySection({ title, children, icon }: { title: string; children: React.ReactNode; icon: React.ReactNode }) {
   return (
-    <div className={`${colorClass} border-none rounded-xl p-4 space-y-3`}>
-      <h3 className="text-headline-sm font-bold text-white">{title}</h3>
-      {children}
-    </div>
+    <SectionCard title={title} icon={icon}>
+      <dl className="bg-subtle rounded-tile divide-y divide-line px-4">{children}</dl>
+    </SectionCard>
   );
 }
 
 function SummaryField({ label, value, isId }: { label: string; value: string; isId?: boolean }) {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center gap-1">
-      <span className="text-label-lg text-white/80 min-w-[140px]">{label} :</span>
-      <span className={`text-body-md text-white font-medium ${isId ? 'font-id' : ''}`}>{value}</span>
+    <div className="flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-3 py-2.5">
+      <dt className="text-body-sm font-medium text-muted sm:min-w-[180px]">{label} :</dt>
+      <dd className={`text-body-md text-heading font-semibold ${isId ? 'font-id' : ''}`}>{value}</dd>
     </div>
   );
 }

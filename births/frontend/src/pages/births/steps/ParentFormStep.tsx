@@ -5,7 +5,9 @@ import { Input } from '../../../components/ui/Input';
 import { Select } from '../../../components/ui/Select';
 import { Button } from '../../../components/ui/Button';
 import { useBirthDraftStore } from '../../../stores/birth-draft.store';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, IdCard, Phone, MapPin, UserRound, Mail, Briefcase, CalendarDays } from 'lucide-react';
+import { Notice, SectionCard } from '../../../components/ui/Card';
+import { StepTitle } from '../../../components/ui/Display';
 import type { ParentFormData } from '../../../types';
 
 const nameRegex = /^[A-Za-zÀ-ÿ\s-]+$/;
@@ -86,47 +88,44 @@ export function ParentFormStep({ parentType, onNext }: ParentFormStepProps) {
   const unknownLabel = isFather ? 'Père inconnu' : 'Mère inconnue';
 
   return (
-    <div className="space-y-3">
-      <div>
-        <h2 className="text-headline-lg text-sovereign-navy">{title}</h2>
+    <div className="space-y-4">
+      <StepTitle title={title}>
         {existingId && (
-          <p className="text-body-sm text-validation-jade mt-1">
+          <span className="inline-flex items-center gap-1.5 rounded-pill bg-ok-bg text-ok-fg px-3 py-1 text-body-sm font-semibold">
+            <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
             ✓ Parent trouvé dans le système — données pré-remplies
-          </p>
+          </span>
         )}
-      </div>
+      </StepTitle>
 
       {/* Bouton parent inconnu */}
-      <div className="bg-surface-container-low border border-border-struct rounded-lg p-3 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <AlertTriangle className="w-5 h-5 text-golden-yellow" />
-          <span className="text-body-sm text-on-surface-variant">
-            ⚠️ Cas particulier — Procédure à valider par l'autorité compétente
-          </span>
+      <Notice tone="warn" icon={<AlertTriangle />}>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:justify-between">
+          <span>⚠️ Cas particulier — Procédure à valider par l'autorité compétente</span>
+          <Button variant="secondary" size="sm" onClick={handleUnknown} className="self-start sm:self-auto">
+            {unknownLabel}
+          </Button>
         </div>
-        <Button variant="ghost" size="sm" onClick={handleUnknown}>
-          {unknownLabel}
-        </Button>
-      </div>
+      </Notice>
 
-      <form id="step-form" onSubmit={handleSubmit(onSubmit)} className="space-y-3">
+      <form id="step-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         {/* Identité */}
-        <div className="bg-[#0B3C5D] border-none rounded-xl p-4 space-y-3 [&_label]:!text-white [&_p]:!text-white/80">
-          <h3 className="text-headline-sm font-bold text-white">Identité</h3>
-
+        <SectionCard title="Identité" icon={<IdCard />}>
           <Input
             label="Numéro d'Identité"
             isIdField
+            icon={<IdCard />}
             placeholder="123456789"
             error={errors.nin?.message}
             hint="⚠️ Format (9 chiffres) — À valider par l'autorité compétente"
             {...register('nin')}
           />
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <Input
               label="Prénom(s)"
               required
+              icon={<UserRound />}
               error={errors.first_names?.message}
               {...register('first_names')}
             />
@@ -143,10 +142,11 @@ export function ParentFormStep({ parentType, onNext }: ParentFormStepProps) {
             />
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Input
               label="Date de naissance"
               type="date"
+              icon={<CalendarDays />}
               {...register('birth_date')}
             />
             <Select
@@ -161,22 +161,20 @@ export function ParentFormStep({ parentType, onNext }: ParentFormStepProps) {
               {...register('civil_status')}
             />
           </div>
-        </div>
+        </SectionCard>
 
         {/* Contact */}
-        <div className="bg-[#089083] border-none rounded-xl p-4 space-y-3 [&_label]:!text-white [&_p]:!text-white/80">
-          <h3 className="text-headline-sm font-bold text-white">Contact</h3>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <Input label="Téléphone" type="tel" {...register('phone')} />
-            <Input label="Email" type="email" error={errors.email?.message} {...register('email')} />
-            <Input label="Profession" {...register('profession')} />
+        <SectionCard title="Contact" icon={<Phone />}>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <Input label="Téléphone" type="tel" icon={<Phone />} {...register('phone')} />
+            <Input label="Email" type="email" icon={<Mail />} error={errors.email?.message} {...register('email')} />
+            <Input label="Profession" icon={<Briefcase />} {...register('profession')} />
           </div>
-        </div>
+        </SectionCard>
 
         {/* Adresse */}
-        <div className="bg-[#F2A900] border-none rounded-xl p-4 space-y-3 [&_label]:!text-white [&_p]:!text-white/80">
-          <h3 className="text-headline-sm font-bold text-white">Adresse</h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <SectionCard title="Adresse" icon={<MapPin />}>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Input label="Avenue/Rue" {...register('address_avenue')} />
             <Input label="Numéro" {...register('address_number')} />
             <Input label="Quartier/Village" {...register('address_quarter_village')} />
@@ -185,7 +183,7 @@ export function ParentFormStep({ parentType, onNext }: ParentFormStepProps) {
             <Input label="Ville" {...register('address_city')} />
             <Input label="Province" {...register('address_province')} />
           </div>
-        </div>
+        </SectionCard>
       </form>
     </div>
   );

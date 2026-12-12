@@ -4,7 +4,7 @@ import { CheckCircle2, GitMerge, Users, WifiOff } from 'lucide-react';
 import { api } from '../../services/api';
 import { useConnectivityStore } from '../../stores/connectivity.store';
 import { Button } from '../../components/ui/Button';
-import { BackToDashboard } from '../../components/layout/BackToDashboard';
+import { Avatar, FilterPills, PageHeader, StatusChip } from '../../components/ui/Display';
 
 interface ChildRef { first_names: string; last_name: string; system_id: string | null; birth_datetime: string }
 interface ParentRecord {
@@ -47,7 +47,7 @@ function Comparison({ left, right, leftTitle, rightTitle }: {
     <div className="overflow-x-auto">
       <table className="w-full text-body-sm">
         <thead>
-          <tr className="text-left text-on-surface-variant">
+          <tr className="text-left text-muted">
             <th className="py-2 pr-3 w-36"></th>
             <th className="py-2 pr-3">{leftTitle}</th>
             <th className="py-2">{rightTitle}</th>
@@ -58,15 +58,15 @@ function Comparison({ left, right, leftTitle, rightTitle }: {
             const a = get(left), b = get(right);
             const differs = !!a && !!b && a.toLowerCase() !== b.toLowerCase();
             return (
-              <tr key={label} className="border-t border-outline-variant/40">
-                <td className="py-1.5 pr-3 text-on-surface-variant">{label}</td>
-                <td className={clsx('py-1.5 pr-3', differs && 'bg-golden-yellow/25 font-semibold')}>{a || '—'}</td>
-                <td className={clsx('py-1.5', differs && 'bg-golden-yellow/25 font-semibold')}>{b || '—'}</td>
+              <tr key={label} className="border-t border-line">
+                <td className="py-1.5 pr-3 text-muted">{label}</td>
+                <td className={clsx('py-1.5 pr-3', differs && 'bg-warn-bg font-semibold')}>{a || '—'}</td>
+                <td className={clsx('py-1.5', differs && 'bg-warn-bg font-semibold')}>{b || '—'}</td>
               </tr>
             );
           })}
-          <tr className="border-t border-outline-variant/40">
-            <td className="py-1.5 pr-3 text-on-surface-variant">Enfants</td>
+          <tr className="border-t border-line">
+            <td className="py-1.5 pr-3 text-muted">Enfants</td>
             <td className="py-1.5 pr-3">{children(left)}</td>
             <td className="py-1.5">{children(right)}</td>
           </tr>
@@ -107,33 +107,36 @@ function FlagCard({ flag }: { flag: Flag }) {
   const ninsDiffer = !!flag.parent?.nin && !!flag.candidate?.nin && flag.parent.nin !== flag.candidate.nin;
 
   return (
-    <article className="bg-white rounded-2xl shadow-soft p-5 space-y-4" data-testid="review-card">
-      <div>
-        <p className="text-label-lg text-on-surface-variant uppercase">
+    <article className="bg-white rounded-card shadow-card p-5 space-y-4" data-testid="review-card">
+      <div className="flex items-start gap-3">
+        <Avatar name={`${flag.child.first_names} ${flag.child.last_name}`} tone="danger" />
+        <div className="min-w-0 flex-1 space-y-1">
+        <StatusChip tone="danger">
           {flag.kind === 'POSSIBLE_DUPLICATE' ? 'Doublon possible' : "Relié par le numéro d'identité"}
-        </p>
-        <h3 className="text-headline-sm font-semibold text-sovereign-navy">
+        </StatusChip>
+        <h3 className="text-headline-sm font-bold text-heading">
           {flag.child.first_names} {flag.child.last_name}{flag.child.system_id ? ` (${flag.child.system_id})` : ''} — {roleLabel}
         </h3>
-        <p className="text-body-sm text-on-surface-variant">
+        <p className="text-body-sm text-muted">
           {flag.kind === 'POSSIBLE_DUPLICATE'
             ? `Une nouvelle fiche a été créée pour le ${roleLabel} ; elle ressemble à une fiche existante (même nom et date de naissance).`
             : `Le numéro d'identité saisi existait déjà : l'enfant a été rattaché à cette fiche. Vérifiez que c'est bien la même personne.`}
           {' '}Signalé le {new Date(flag.raised_at).toLocaleString('fr-FR')}.
         </p>
+        </div>
       </div>
 
       {missing ? (
-        <p className="text-body-sm text-on-surface-variant">Une des fiches n'existe plus. Choisissez « Personnes différentes » pour clore.</p>
+        <p className="text-body-sm text-muted">Une des fiches n'existe plus. Choisissez « Personnes différentes » pour clore.</p>
       ) : flag.kind === 'POSSIBLE_DUPLICATE' ? (
         <Comparison left={flag.parent!} right={flag.candidate!} leftTitle="Nouvelle fiche" rightTitle="Fiche existante" />
       ) : (
         <Comparison left={flag.entered ?? {}} right={flag.parent!} leftTitle="Saisi sur l'appareil" rightTitle="Fiche reliée" />
       )}
 
-      {error && <p className="text-body-sm text-error" role="alert">{error}</p>}
+      {error && <p className="text-body-sm text-danger-fg" role="alert">{error}</p>}
       {done && (
-        <p className="flex items-center gap-2 text-body-md text-validation-jade" data-testid="review-done">
+        <p className="flex items-center gap-2 text-body-md text-ok-fg" data-testid="review-done">
           <CheckCircle2 className="w-5 h-5" /> {STATUS_TEXT[done] ?? done}
         </p>
       )}
@@ -141,7 +144,7 @@ function FlagCard({ flag }: { flag: Flag }) {
       {!done && flag.kind === 'POSSIBLE_DUPLICATE' && (
         <div className="flex flex-wrap gap-3">
           {ninsDiffer && (
-            <p className="w-full text-body-sm text-on-surface-variant">
+            <p className="w-full text-body-sm text-muted">
               Les numéros d'identité sont différents : il s'agit de deux personnes distinctes.
             </p>
           )}
@@ -172,7 +175,7 @@ function FlagCard({ flag }: { flag: Flag }) {
           </p>
           <input value={nin} onChange={(e) => setNin(e.target.value)} inputMode="numeric" maxLength={9}
                  aria-label="Numéro d'identité corrigé" placeholder="Numéro d'identité (facultatif)"
-                 className="border border-outline-variant rounded-lg px-3 py-2 text-body-md w-56" />
+                 className="w-full rounded-field border-[1.5px] border-line-strong bg-white px-4 py-3 text-body-md text-heading focus:outline-none focus:ring-2 focus:ring-accent-600/30 focus:border-accent-600 max-w-xs" />
           <div className="flex gap-3">
             <Button size="sm" variant="danger" loading={busy} onClick={() => resolve('undo', { nin: nin.trim() || null })}>
               Séparer
@@ -193,6 +196,7 @@ export function ParentReviewPage() {
   const offline = useConnectivityStore((s) => s.status === 'offline');
   const [flags, setFlags] = useState<Flag[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<'all' | Flag['kind']>('all');
 
   const load = useCallback(async () => {
     try {
@@ -206,26 +210,32 @@ export function ParentReviewPage() {
   useEffect(() => { void load(); }, [load]);
 
   return (
-    <div className="max-w-4xl mx-auto py-6 space-y-5">
-      <BackToDashboard />
-      <div>
-        <h1 className="text-headline-lg text-sovereign-navy">Doublons possibles</h1>
-        <p className="text-body-md text-on-surface-variant">
-          Parents signalés lors de l'envoi des enregistrements de votre centre. Comparez les fiches
-          (les différences sont surlignées) et décidez : rien n'est fusionné sans votre accord.
-        </p>
-      </div>
+    <div className="max-w-4xl mx-auto py-5 md:py-8 space-y-4">
+      <PageHeader back title="Doublons possibles"
+        description="Parents signalés lors de l'envoi des enregistrements de votre centre. Comparez les fiches (les différences sont surlignées) et décidez : rien n'est fusionné sans votre accord." />
+      {flags && flags.length > 0 && (
+        <FilterPills label="Filtrer les signalements" value={filter} onChange={setFilter} options={[
+          { value: 'all', label: 'Tous', count: flags.length },
+          { value: 'POSSIBLE_DUPLICATE', label: 'Doublon possible', count: flags.filter((f) => f.kind === 'POSSIBLE_DUPLICATE').length },
+          { value: 'NIN_LINK', label: "Relié par le numéro d'identité", count: flags.filter((f) => f.kind === 'NIN_LINK').length },
+        ]} />
+      )}
       {offline && (
-        <p className="flex items-center gap-2 bg-golden-yellow/20 border border-golden-yellow rounded-lg p-3 text-body-sm">
+        <p className="flex items-center gap-2 bg-warn-bg border border-warn-line text-warn-fg rounded-field p-3 text-body-sm">
           <WifiOff className="w-4 h-4" /> La vérification nécessite une connexion au serveur.
         </p>
       )}
-      {error && <p className="text-body-md text-error" role="alert">{error}</p>}
-      {flags === null && !error && <p className="text-on-surface-variant">Chargement…</p>}
+      {error && <p className="text-body-md text-danger-fg" role="alert">{error}</p>}
+      {flags === null && !error && <p className="text-heading/80">Chargement…</p>}
       {flags?.length === 0 && (
-        <p className="bg-white rounded-2xl shadow-soft p-6 text-center text-on-surface-variant">Aucun doublon à vérifier.</p>
+        <p className="bg-white rounded-card shadow-card p-6 text-center text-muted">Aucun doublon à vérifier.</p>
       )}
-      {flags?.map((f) => <FlagCard key={f.id} flag={f} />)}
+      {/* Filtered-out cards are hidden, not removed, so a card keeps its result. */}
+      {flags?.map((f) => (
+        <div key={f.id} hidden={filter !== 'all' && f.kind !== filter}>
+          <FlagCard flag={f} />
+        </div>
+      ))}
     </div>
   );
 }

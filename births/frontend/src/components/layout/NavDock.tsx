@@ -13,10 +13,8 @@ interface NavDockProps {
 }
 
 /**
- * NavDock — Barre de navigation inférieure fixe
- * DESIGN.md: fixed bottom, 76px min-height
- * Layout: Prev (35% / ghost) + Next (65% / congo-azure)
- * Pas de box-shadow — utilise une bordure supérieure
+ * NavDock — floating bottom bar of the registration steps.
+ * Précédent = outlined pill (about a third), Suivant = orange pill (about two thirds).
  */
 export function NavDock({
   onPrev,
@@ -28,40 +26,41 @@ export function NavDock({
   nextLoading = false,
   formId,
 }: NavDockProps) {
+  const focus = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-600 focus-visible:ring-offset-2';
   return (
-    <div className="fixed bottom-0 left-0 w-full z-40 bg-white border-t border-gray-200 h-[76px] flex items-stretch shadow-[0_-4px_16px_rgba(0,0,0,0.05)]">
-      {/* Bouton Précédent — 35% */}
-      <button
-        type="button"
-        onClick={onPrev}
-        disabled={prevDisabled || !onPrev}
-        className={clsx(
-          'w-[35%] flex items-center justify-center gap-2',
-          'text-body-md text-secondary-text',
-          'hover:bg-gray-50 transition-colors',
-          'disabled:opacity-30 disabled:cursor-not-allowed',
-        )}
-      >
-        <ChevronLeft className="w-5 h-5" />
-        <span className="font-semibold">{prevLabel}</span>
-      </button>
+    <div className="fixed bottom-0 left-0 w-full z-40 px-4 pb-4 pt-2 pointer-events-none">
+      <div className="pointer-events-auto max-w-3xl mx-auto flex gap-3 bg-white rounded-pill p-2 shadow-float border border-line">
+        <button
+          type="button"
+          onClick={onPrev}
+          disabled={prevDisabled || !onPrev}
+          className={clsx(
+            'basis-[35%] min-h-[52px] flex items-center justify-center gap-1.5 rounded-pill',
+            'border-[1.5px] border-line-strong text-heading text-body-md font-semibold',
+            'hover:bg-subtle transition-colors disabled:opacity-40 disabled:cursor-not-allowed',
+            focus,
+          )}
+        >
+          <ChevronLeft className="w-5 h-5" />
+          <span>{prevLabel}</span>
+        </button>
 
-      {/* Bouton Suivant — 65% */}
-      <button
-        type={formId ? 'submit' : 'button'}
-        form={formId}
-        onClick={formId ? undefined : onNext}
-        disabled={nextDisabled || nextLoading || (!formId && !onNext)}
-        className={clsx(
-          'w-[65%] flex items-center justify-center gap-2',
-          'bg-gradient-pink-red text-white font-semibold text-body-lg',
-          'hover:opacity-90 transition-colors',
-          'disabled:opacity-50 disabled:cursor-not-allowed',
-        )}
-      >
-        <span>{nextLabel}</span>
-        <ChevronRight className="w-5 h-5" />
-      </button>
+        <button
+          type={formId ? 'submit' : 'button'}
+          form={formId}
+          onClick={formId ? undefined : onNext}
+          disabled={nextDisabled || nextLoading || (!formId && !onNext)}
+          className={clsx(
+            'basis-[65%] min-h-[52px] flex items-center justify-center gap-1.5 rounded-pill px-3',
+            'bg-accent-600 text-white text-body-md font-bold hover:bg-accent-700 transition-colors',
+            'disabled:opacity-50 disabled:cursor-not-allowed',
+            focus,
+          )}
+        >
+          <span className="truncate">{nextLabel}</span>
+          <ChevronRight className="w-5 h-5 shrink-0" />
+        </button>
+      </div>
     </div>
   );
 }

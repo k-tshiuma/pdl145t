@@ -5,7 +5,28 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        // Pregnancy App Tokens
+        // ── PDL-145T app identity (DESIGN.md) ─────────────────────────────
+        // Orange accent: 600 is the only fill behind white text (4.84:1); 400 is decoration only.
+        accent: {
+          DEFAULT: '#C8460A',
+          50: '#FFF1E8',
+          100: '#FFE0CC',
+          400: '#FF6A13',
+          600: '#C8460A',
+          700: '#A3380A',
+        },
+        peach: { 50: '#FCEBE0', 100: '#F9DCCB', 200: '#F3C7B0' },
+        heading: '#1A1A1A',
+        muted: '#6B6B6B',
+        subtle: '#F5F5F5',
+        line: '#ECE4DE',
+        'line-strong': '#8E857E', // control borders: 3.62:1 on white (WCAG 1.4.11)
+        // Legal / operational states — never replaced by the accent.
+        warn: { bg: '#FEF3C7', fg: '#92400E', line: '#FCD34D' },
+        ok: { bg: '#DCFCE7', fg: '#166534', line: '#86EFAC' },
+        danger: { bg: '#FEE2E2', fg: '#B91C1C', line: '#FCA5A5' },
+
+        // Pregnancy App Tokens (used by /tools)
         'brand-purple': '#6A0DAD',
         'app-surface': '#FFFFFF',
         'page-bg': '#F6F6F9',
@@ -42,11 +63,13 @@ const config: Config = {
         outline: { DEFAULT: '#74777e', variant: '#c4c6ce' },
       },
       fontFamily: {
+        jakarta: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
         sans: ['Nunito', 'Poppins', 'sans-serif'],
         inter: ['Inter', 'system-ui', 'sans-serif'],
-        mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+        mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
       },
       backgroundImage: {
+        'app-canvas': 'linear-gradient(160deg, #F9DCCB 0%, #F3C7B0 100%)',
         'gradient-primary': 'linear-gradient(to right, #FF8A8A, #F96C7A)',
         'gradient-pink-red': 'linear-gradient(to bottom right, #FF7A8A, #F0506E)',
         'gradient-teal': 'linear-gradient(to bottom right, #4FD1C5, #2AA9B8)',
@@ -57,6 +80,8 @@ const config: Config = {
         'gradient-plum': 'linear-gradient(to bottom right, #8E44AD, #5B2A86)',
       },
       fontSize: {
+        kpi: ['40px', { lineHeight: '44px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'kpi-sm': ['28px', { lineHeight: '32px', letterSpacing: '-0.01em', fontWeight: '700' }],
         'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.02em', fontWeight: '700' }],
         'display-lg-mobile': ['30px', { lineHeight: '38px', letterSpacing: '-0.01em', fontWeight: '700' }],
         'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.01em', fontWeight: '700' }],
@@ -79,9 +104,15 @@ const config: Config = {
         '2xl': '16px', // Tiles
         '3xl': '20px', // Cards
         full: '9999px', // Pills
+        card: '24px',
+        tile: '20px',
+        field: '16px',
+        pill: '9999px',
       },
       boxShadow: {
         'soft': '0 8px 24px rgba(0, 0, 0, 0.08)',
+        card: '0 8px 24px rgba(120, 60, 20, 0.08)',
+        float: '0 12px 32px rgba(200, 70, 10, 0.18)',
       },
       spacing: {
         '1': '4px',

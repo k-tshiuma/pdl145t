@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { clsx } from 'clsx';
 import { CheckCircle2, HelpCircle, Search, ShieldAlert } from 'lucide-react';
 import { Footer } from '../../components/layout/Footer';
+import { AuthLogos } from '../../components/layout/AuthShell';
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? '/api';
 
@@ -54,88 +55,97 @@ export function VerifyPage() {
   const d = state.kind === 'found' ? state.data : null;
 
   return (
-    <div className="min-h-screen bg-page-bg flex flex-col">
-      <header className="bg-sovereign-navy py-5 flex flex-col items-center relative">
-        <div className="absolute bottom-0 left-0 w-full h-1 flex">
-          <div className="flex-1 bg-republican-crimson" /><div className="flex-1 bg-golden-yellow" /><div className="flex-1 bg-congo-azure" />
-        </div>
-        <img src="/logo.png" alt="Ministère de la Santé Publique" className="h-14 mb-3 bg-white rounded-md px-3 py-1 object-contain" />
-        <h1 className="text-headline-md text-white font-bold">Vérification d'un acte de naissance</h1>
-        <p className="text-blue-100 text-body-sm">PDL-145T — République Démocratique du Congo</p>
-      </header>
-
-      <main className="flex-1 w-full max-w-xl mx-auto px-4 py-8 space-y-5">
-        {state.kind === 'loading' && <p className="text-center text-on-surface-variant">Vérification…</p>}
-
-        {d && (
-          <div className={clsx('rounded-2xl p-5 flex items-start gap-3', d.verdict === 'valid' ? 'bg-validation-jade/15' : 'bg-error-container')}
-               data-testid={`verdict-${d.verdict}`}>
-            {d.verdict === 'valid'
-              ? <CheckCircle2 className="w-8 h-8 text-validation-jade shrink-0" />
-              : <ShieldAlert className="w-8 h-8 text-error shrink-0" />}
+    <div className="min-h-screen flex flex-col">
+      <main className="flex-1 w-full max-w-xl mx-auto px-4 py-6 sm:py-10 space-y-4">
+        <div className="bg-white rounded-[28px] shadow-card overflow-hidden">
+          <header className="relative flex flex-col items-center text-center gap-3 px-5 pt-6 pb-5 bg-gradient-to-b from-accent-50 to-white">
+            <AuthLogos />
             <div>
-              <h2 className={clsx('text-headline-sm font-bold', d.verdict === 'valid' ? 'text-validation-jade' : 'text-error')}>
-                {d.verdict === 'valid' ? 'Acte authentique' : 'Acte annulé'}
-              </h2>
-              <p className="text-body-sm">
+              <h1 className="text-headline-md font-bold text-heading">Vérification d'un acte de naissance</h1>
+              <p className="text-body-sm text-muted">PDL-145T — République Démocratique du Congo</p>
+            </div>
+          </header>
+
+          <div className="px-5 pb-6 space-y-4">
+            {state.kind === 'loading' && <p className="text-center text-muted py-6">Vérification…</p>}
+
+            {d && (
+              <div className={clsx('rounded-tile p-5 flex flex-col items-center text-center gap-2 border-2',
+                                   d.verdict === 'valid' ? 'bg-ok-bg border-ok-line' : 'bg-danger-bg border-danger-line')}
+                   data-testid={`verdict-${d.verdict}`}>
                 {d.verdict === 'valid'
-                  ? 'Cet acte existe dans le registre. Vérifiez que les informations ci-dessous correspondent exactement au document papier.'
-                  : "Cet acte a été annulé ou rejeté : il ne doit pas être accepté."}
+                  ? <CheckCircle2 className="w-14 h-14 text-ok-fg" />
+                  : <ShieldAlert className="w-14 h-14 text-danger-fg" />}
+                <h2 className={clsx('text-headline-lg-mobile sm:text-headline-lg font-extrabold', d.verdict === 'valid' ? 'text-ok-fg' : 'text-danger-fg')}>
+                  {d.verdict === 'valid' ? 'Acte authentique' : 'Acte annulé'}
+                </h2>
+                <p className={clsx('text-body-sm', d.verdict === 'valid' ? 'text-ok-fg' : 'text-danger-fg')}>
+                  {d.verdict === 'valid'
+                    ? 'Cet acte existe dans le registre. Vérifiez que les informations ci-dessous correspondent exactement au document papier.'
+                    : "Cet acte a été annulé ou rejeté : il ne doit pas être accepté."}
+                </p>
+              </div>
+            )}
+
+            {d && (
+              <dl className="bg-subtle rounded-tile divide-y divide-line px-4 text-body-md" data-testid="verify-details">
+                <Fact label="Enfant"><span className="font-bold">{d.child.first_names} {d.child.last_name}{d.child.post_names ? ` ${d.child.post_names}` : ''}</span></Fact>
+                <Fact label="Sexe">{GENDER[d.child.gender ?? ''] ?? '—'}</Fact>
+                <Fact label="Date de naissance">{d.child.birth_date.split('-').reverse().join('/')}</Fact>
+                <Fact label="Identifiant"><span className="font-id">{d.child.system_id ?? '—'}</span></Fact>
+                <Fact label="N° de l'acte">{d.certificate.number ?? "En attente d'attribution"}</Fact>
+                <Fact label="Centre de santé">
+                  {d.clinic.name ?? '—'}{d.clinic.location ? <span className="block text-body-sm text-muted">{d.clinic.location}</span> : null}
+                </Fact>
+                <Fact label="Émis le">{d.certificate.issued_at ? new Date(d.certificate.issued_at).toLocaleDateString('fr-FR') : '—'}</Fact>
+                <Fact label="Statut légal" testId="verify-legal-status">
+                  {LEGAL[d.certificate.legal_status] ?? d.certificate.legal_status}
+                  {d.certificate.validated_at ? ` le ${new Date(d.certificate.validated_at).toLocaleDateString('fr-FR')}` : ''}
+                </Fact>
+              </dl>
+            )}
+
+            {state.kind === 'not-found' && (
+              <div className="rounded-tile p-5 flex flex-col items-center text-center gap-2 bg-danger-bg border-2 border-danger-line" data-testid="verdict-not-found">
+                <HelpCircle className="w-14 h-14 text-danger-fg" />
+                <h2 className="text-headline-lg-mobile sm:text-headline-lg font-extrabold text-danger-fg">Acte introuvable</h2>
+                <p className="text-body-sm text-danger-fg">
+                  Aucun acte ne correspond à ce code. Le document peut être falsifié, ou le code mal recopié :
+                  vérifiez-le, ou adressez-vous au centre de santé indiqué sur l'acte.
+                </p>
+              </div>
+            )}
+            {state.kind === 'error' && <p className="text-body-md text-danger-fg text-center" role="alert">{state.message}</p>}
+
+            <form className="space-y-3 pt-1"
+                  onSubmit={(e) => { e.preventDefault(); if (code.trim()) navigate(`/verifier/${code.trim()}`); }}>
+              <label className="block text-body-md font-bold text-heading" htmlFor="verify-code">Vérifier un autre acte</label>
+              <p className="text-body-sm text-muted">
+                Scannez le QR code de l'acte, ou recopiez le code qui suit « /verifier/ » en bas du document.
               </p>
-            </div>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input id="verify-code" value={code} onChange={(e) => setCode(e.target.value)}
+                       placeholder="ex : 3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90"
+                       className="flex-1 min-w-0 min-h-[52px] rounded-pill border-[1.5px] border-line-strong bg-white px-5 text-body-sm font-id text-heading focus:outline-none focus:ring-2 focus:ring-accent-600/30 focus:border-accent-600" />
+                <button type="submit"
+                        className="inline-flex items-center justify-center gap-2 min-h-[52px] rounded-pill bg-accent-600 text-white font-semibold px-6 shadow-float hover:bg-accent-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-600 focus-visible:ring-offset-2">
+                  <Search className="w-4 h-4" /> Vérifier
+                </button>
+              </div>
+            </form>
           </div>
-        )}
-
-        {d && (
-          <dl className="bg-white rounded-2xl shadow-soft p-5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-body-md" data-testid="verify-details">
-            <dt className="text-on-surface-variant">Enfant</dt>
-            <dd className="font-semibold">{d.child.first_names} {d.child.last_name}{d.child.post_names ? ` ${d.child.post_names}` : ''}</dd>
-            <dt className="text-on-surface-variant">Sexe</dt><dd>{GENDER[d.child.gender ?? ''] ?? '—'}</dd>
-            <dt className="text-on-surface-variant">Date de naissance</dt><dd>{d.child.birth_date.split('-').reverse().join('/')}</dd>
-            <dt className="text-on-surface-variant">Identifiant</dt><dd className="font-id">{d.child.system_id ?? '—'}</dd>
-            <dt className="text-on-surface-variant">N° de l'acte</dt><dd>{d.certificate.number ?? "En attente d'attribution"}</dd>
-            <dt className="text-on-surface-variant">Centre de santé</dt>
-            <dd>{d.clinic.name ?? '—'}{d.clinic.location ? <span className="block text-body-sm text-on-surface-variant">{d.clinic.location}</span> : null}</dd>
-            <dt className="text-on-surface-variant">Émis le</dt><dd>{d.certificate.issued_at ? new Date(d.certificate.issued_at).toLocaleDateString('fr-FR') : '—'}</dd>
-            <dt className="text-on-surface-variant">Statut légal</dt>
-            <dd data-testid="verify-legal-status">
-              {LEGAL[d.certificate.legal_status] ?? d.certificate.legal_status}
-              {d.certificate.validated_at ? ` le ${new Date(d.certificate.validated_at).toLocaleDateString('fr-FR')}` : ''}
-            </dd>
-          </dl>
-        )}
-
-        {state.kind === 'not-found' && (
-          <div className="bg-white rounded-2xl shadow-soft p-5 flex items-start gap-3" data-testid="verdict-not-found">
-            <HelpCircle className="w-8 h-8 text-error shrink-0" />
-            <div>
-              <h2 className="text-headline-sm font-bold text-error">Acte introuvable</h2>
-              <p className="text-body-sm">
-                Aucun acte ne correspond à ce code. Le document peut être falsifié, ou le code mal recopié :
-                vérifiez-le, ou adressez-vous au centre de santé indiqué sur l'acte.
-              </p>
-            </div>
-          </div>
-        )}
-        {state.kind === 'error' && <p className="text-body-md text-error text-center" role="alert">{state.message}</p>}
-
-        <form className="bg-white rounded-2xl shadow-soft p-5 space-y-3"
-              onSubmit={(e) => { e.preventDefault(); if (code.trim()) navigate(`/verifier/${code.trim()}`); }}>
-          <label className="block text-label-lg" htmlFor="verify-code">Vérifier un autre acte</label>
-          <p className="text-body-sm text-on-surface-variant">
-            Scannez le QR code de l'acte, ou recopiez le code qui suit « /verifier/ » en bas du document.
-          </p>
-          <div className="flex gap-2">
-            <input id="verify-code" value={code} onChange={(e) => setCode(e.target.value)}
-                   placeholder="ex : 3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90"
-                   className="flex-1 border border-outline-variant rounded-lg px-3 py-2 text-body-md font-id" />
-            <button type="submit" className="flex items-center gap-1 bg-sovereign-navy text-white rounded-lg px-4 py-2">
-              <Search className="w-4 h-4" /> Vérifier
-            </button>
-          </div>
-        </form>
+        </div>
       </main>
       <Footer />
+    </div>
+  );
+}
+
+function Fact({ label, testId, children }: { label: string; testId?: string; children: React.ReactNode }) {
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-[9rem_1fr] gap-0.5 sm:gap-3 py-2.5">
+      <dt className="text-body-sm font-medium text-muted">{label}</dt>
+      <dd className="text-heading" data-testid={testId}>{children}</dd>
     </div>
   );
 }

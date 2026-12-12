@@ -6,6 +6,8 @@ import { unlockOffline } from '../../offline/session';
 import { OFFLINE_DAYS } from '../../offline/vault';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
+import { AuthShell } from '../../components/layout/AuthShell';
+import { Notice } from '../../components/ui/Card';
 
 const MAX_FAILURES = 5;
 
@@ -55,31 +57,35 @@ export function UnlockScreen() {
   };
 
   return (
-    <div className="min-h-screen bg-page-bg flex items-center justify-center px-4">
-      <form onSubmit={onUnlock} className="w-full max-w-md bg-white rounded-3xl p-6 md:p-8 space-y-5 shadow-soft">
-        <div className="flex justify-center">
-          <div className="w-14 h-14 rounded-full bg-sovereign-navy/10 flex items-center justify-center">
-            <Lock className="w-7 h-7 text-sovereign-navy" />
+    <div className="min-h-screen flex items-center justify-center px-4 py-8">
+      <AuthShell
+        art={
+          <div className="w-20 h-20 rounded-[28px] bg-accent-600 text-white flex items-center justify-center shadow-float">
+            <Lock className="w-9 h-9" />
           </div>
+        }
+      >
+      <form onSubmit={onUnlock} className="space-y-5">
+        <div className="text-center space-y-2">
+          <h2 className="text-headline-lg-mobile sm:text-headline-lg font-bold text-heading">Déverrouiller</h2>
+          <p className="text-body-md text-muted">
+            {user.firstName ?? user.username}, saisissez votre mot de passe pour continuer.
+            Cela fonctionne aussi sans connexion.
+          </p>
         </div>
-        <h2 className="text-headline-md text-primary-text text-center font-semibold">Déverrouiller</h2>
-        <p className="text-body-sm text-on-surface-variant text-center">
-          {user.firstName ?? user.username}, saisissez votre mot de passe pour continuer.
-          Cela fonctionne aussi sans connexion.
-        </p>
         {error && (
-          <div className="flex items-start gap-2 bg-error-container p-3 rounded text-body-sm text-error" role="alert">
-            <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" /><span>{error}</span>
-          </div>
+          <Notice tone="danger" icon={<AlertCircle />} role="alert">{error}</Notice>
         )}
-        <Input label="Mot de passe" type="password" required autoComplete="current-password"
+        <Input label="Mot de passe" type="password" required autoComplete="current-password" icon={<Lock />}
                value={password} onChange={(e) => setPassword(e.target.value)} />
-        <Button type="submit" fullWidth loading={busy}>Déverrouiller</Button>
-        <button type="button" className="w-full text-body-sm text-on-surface-variant underline"
+        <Button type="submit" fullWidth size="lg" loading={busy}>Déverrouiller</Button>
+        <button type="button"
+                className="w-full min-h-[44px] rounded-pill text-body-sm font-semibold text-heading underline underline-offset-4 hover:bg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-600"
                 onClick={() => { logout(); navigate('/login'); }}>
           Changer d'utilisateur
         </button>
       </form>
+      </AuthShell>
     </div>
   );
 }

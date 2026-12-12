@@ -2,25 +2,39 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ── PDL-145T — Sovereign Clinical & Civil Infrastructure ────────────── */
+/* ── PDL-145T — app identity (DESIGN.md) ─────────────────────────────────
+   Fonts are self-hosted (@fontsource, imported in main.tsx): the app works offline. */
 
 @layer base {
-  /* Import fonts */
-  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+  :root {
+    --color-accent: #C8460A;
+    --color-accent-strong: #A3380A;
+    --color-accent-vivid: #FF6A13;
+    --color-accent-tint: #FFF1E8;
+    --color-peach-from: #F9DCCB;
+    --color-peach-to: #F3C7B0;
+    --color-heading: #1A1A1A;
+    --color-muted: #6B6B6B;
+    --color-subtle: #F5F5F5;
+    --radius-card: 24px;
+    --radius-field: 16px;
+  }
 
   html {
-    font-family: 'Inter', system-ui, sans-serif;
+    background-color: var(--color-peach-to);
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
   body {
-    @apply bg-brand-purple text-primary-text font-sans;
+    @apply bg-app-canvas text-heading font-jakarta;
+    min-height: 100vh;
   }
 }
 
 @layer components {
-  /* ── Sovereign Flag Accent Dot — mandatory field indicator ─────────── */
+  /* ── Mandatory field indicator ──────────────────────────────────────── */
   .required-dot::after {
     content: '';
     display: inline-block;
@@ -28,7 +42,7 @@
     height: 6px;
     margin-left: 6px;
     border-radius: 50%;
-    background: linear-gradient(135deg, #0077C8, #0E8A54, #FCD116);
+    background: var(--color-accent);
     vertical-align: middle;
   }
 
@@ -38,19 +52,35 @@
     letter-spacing: 0.05em;
   }
 
+  /* ── Keyboard focus, shared by every control ─────────────────────── */
+  .focus-ring {
+    @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-600 focus-visible:ring-offset-2;
+  }
+
+  /* ── White app surface ────────────────────────────────────────────── */
+  .app-card {
+    @apply bg-white rounded-card shadow-card;
+  }
+
   /* ── Provisoire warning banner ────────────────────────────────────── */
   .provisoire-banner {
-    @apply bg-golden-yellow/20 border border-golden-yellow/40 rounded-lg px-4 py-3 text-body-sm;
-    color: #4d3e00;
+    @apply bg-warn-bg border border-warn-line rounded-field px-4 py-3 text-body-sm text-warn-fg;
   }
 
   .provisoire-banner::before {
     content: '⚠️ ';
   }
+
+  /* Horizontal pill rows scroll without a visible scrollbar. */
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 @layer utilities {
-  /* No box-shadow depth — use tonal contrast and borders only (DESIGN.md rule) */
   .elevation-none {
     box-shadow: none !important;
   }
