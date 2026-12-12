@@ -218,3 +218,353 @@ def export(format: Optional[str] = None, area: Area = Depends(filters), viewer: 
     filename = f"statistiques_demographiques_{date.today().isoformat()}.csv"
     return Response("﻿" + buf.getvalue(), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
+@router.get("/analytics")
+def analytics(
+    year_from: Optional[int] = Query(None, ge=1900, le=2100),
+    year_to: Optional[int] = Query(None, ge=1900, le=2100),
+    area: Area = Depends(filters),
+):
+    """Comprehensive statistical indicators computed strictly from the de-identified views.
+
+    Respects the viewer's geographic zone (national, province, or territory/city) via `filters`
+    and optional birth-year window (`year_from`..`year_to`).
+    """
+    if year_from is not None and year_to is not None and year_from > year_to:
+        raise ApiError(400, "VALIDATION_ERROR", "L'année de début ne peut pas dépasser l'année de fin")
+
+    w, base_params = area.where()
+    wg, geo_params = area.where("g")
+    wb, birth_params = area.where("b")
+
+    year_conds = ["TRUE"]
+    year_params = dict(birth_params)
+    if year_from is not None:
+        year_conds.append("extract(year FROM b.birth_date)::int >= :year_from")
+        year_params["year_from"] = year_from
+    if year_to is not None:
+        year_conds.append("extract(year FROM b.birth_date)::int <= :year_to")
+        year_params["year_to"] = year_to
+    wy = " AND ".join(year_conds)
+
+    with engine.connect() as conn:
+        # 1. Core KPI totals (exact match with /kpi) + period births by gender
+        kpi = kpi_counts(conn, area)
+        period_row = conn.execute(text(f"""
+            SELECT
+                count(*) AS total,
+                count(*) FILTER (WHERE b.gender = 'M') AS boys,
+                count(*) FILTER (WHERE b.gender = 'F') AS girls,
+                count(*) FILTER (WHERE b.birth_type = 'SINGLE') AS single_births,
+                count(*) FILTER (WHERE b.birth_type <> 'SINGLE') AS multiple_births,
+                count(DISTINCT b.clinic_id) AS active_clinics,
+                count(DISTINCT b.area_id) AS active_areas,
+                count(DISTINCT b.province_id) AS active_provinces
+            FROM family.v_stats_births b
+            WHERE b.status = 'VALIDATED' AND {wb} AND {wy}
+        """), year_params).mappings().one()
+
+        # Overall year bounds for this geographic area (unfiltered by year)
+        bounds_row = conn.execute(text(f"""
+            SELECT
+                min(extract(year FROM b.birth_date)::int) AS min_year,
+                max(extract(year FROM b.birth_date)::int) AS max_year
+            FROM family.v_stats_births b
+            WHERE b.status = 'VALIDATED' AND {wb}
+        """), birth_params).mappings().one()
+
+        # Total clinics & areas in scope
+        totals_row = conn.execute(text(f"""
+            SELECT
+                (SELECT count(*) FROM clinics.v_geo g WHERE {wg}) AS total_areas,
+                (SELECT count(*) FROM clinics.v_clinics c WHERE c.status = 'ACTIVE' AND {area.where('c')[0]}) AS total_clinics
+        """), geo_params).mappings().one()
+
+        # 2. Births by year (within selected year window)
+        yearly_rows = conn.execute(text(f"""
+            SELECT
+                extract(year FROM b.birth_date)::int AS year,
+                count(*) AS total,
+                count(*) FILTER (WHERE b.gender = 'M') AS boys,
+                count(*) FILTER (WHERE b.gender = 'F') AS girls,
+                count(*) FILTER (WHERE b.birth_type = 'SINGLE') AS single,
+                count(*) FILTER (WHERE b.birth_type <> 'SINGLE') AS multiple
+            FROM family.v_stats_births b
+            WHERE b.status = 'VALIDATED' AND {wb} AND {wy}
+            GROUP BY 1
+            ORDER BY 1
+        """), year_params).mappings().all()
+
+        births_by_year = []
+        prev_total = None
+        for r in yearly_rows:
+            tot = int(r["total"])
+            yoy = round(((tot - prev_total) / prev_total) * 100, 1) if (prev_total and prev_total > 0) else None
+            births_by_year.append({
+                "year": int(r["year"]),
+                "total": tot,
+                "boys": int(r["boys"]),
+                "girls": int(r["girls"]),
+                "single": int(r["single"]),
+                "multiple": int(r["multiple"]),
+                "yoy_growth_pct": yoy,
+            })
+            prev_total = tot
+
+        # 3. Birth types breakdown
+        birth_type_rows = conn.execute(text(f"""
+            SELECT coalesce(b.birth_type, 'OTHER') AS birth_type, count(*) AS count
+            FROM family.v_stats_births b
+            WHERE b.status = 'VALIDATED' AND {wb} AND {wy}
+            GROUP BY 1
+            ORDER BY count DESC
+        """), year_params).mappings().all()
+        type_labels = {
+            "SINGLE": "Naissance simple",
+            "TWIN": "Jumeaux",
+            "TRIPLET": "Triplés",
+            "MULTIPLE": "Naissance multiple",
+        }
+        birth_types = [
+            {"key": r["birth_type"], "name": type_labels.get(r["birth_type"], r["birth_type"]), "count": int(r["count"])}
+            for r in birth_type_rows
+        ]
+
+        # 4. Area breakdown (territories & cities in scope, with period births & all parents)
+        area_stats_rows = conn.execute(text(f"""
+            WITH p_counts AS (
+                SELECT area_id,
+                       count(*) FILTER (WHERE gender = 'M') AS hommes,
+                       count(*) FILTER (WHERE gender = 'F') AS femmes
+                FROM family.v_stats_parents
+                WHERE {w} AND area_id IS NOT NULL
+                GROUP BY area_id
+            ),
+            b_counts AS (
+                SELECT b.area_id,
+                       count(*) AS enfants,
+                       count(*) FILTER (WHERE b.gender = 'M') AS garcons,
+                       count(*) FILTER (WHERE b.gender = 'F') AS filles,
+                       count(DISTINCT b.clinic_id) AS active_clinics
+                FROM family.v_stats_births b
+                WHERE b.status = 'VALIDATED' AND {wb} AND {wy}
+                GROUP BY b.area_id
+            ),
+            c_counts AS (
+                SELECT c.area_id, count(*) AS clinics_count
+                FROM clinics.v_clinics c
+                WHERE c.status = 'ACTIVE' AND {area.where('c')[0]}
+                GROUP BY c.area_id
+            )
+            SELECT g.area_id, g.area_name, g.area_kind, g.province_id, g.province_name,
+                   coalesce(p.hommes, 0) AS hommes,
+                   coalesce(p.femmes, 0) AS femmes,
+                   coalesce(b.enfants, 0) AS enfants,
+                   coalesce(b.garcons, 0) AS garcons,
+                   coalesce(b.filles, 0) AS filles,
+                   coalesce(b.active_clinics, 0) AS active_clinics,
+                   coalesce(c.clinics_count, 0) AS clinics_count
+            FROM clinics.v_geo g
+            LEFT JOIN p_counts p ON p.area_id = g.area_id
+            LEFT JOIN b_counts b ON b.area_id = g.area_id
+            LEFT JOIN c_counts c ON c.area_id = g.area_id
+            WHERE {wg}
+        """), {**base_params, **year_params}).mappings().all()
+
+        area_table = []
+        for r in area_stats_rows:
+            hommes = int(r["hommes"])
+            femmes = int(r["femmes"])
+            enfants = int(r["enfants"])
+            parents = hommes + femmes
+            pop = parents + enfants
+            area_table.append({
+                "area_id": r["area_id"],
+                "area_name": r["area_name"],
+                "area_kind": r["area_kind"],
+                "province_id": str(r["province_id"]),
+                "province_name": r["province_name"],
+                "hommes": hommes,
+                "femmes": femmes,
+                "parents": parents,
+                "enfants": enfants,
+                "garcons": int(r["garcons"]),
+                "filles": int(r["filles"]),
+                "population": pop,
+                "active_clinics": int(r["active_clinics"]),
+                "clinics_count": int(r["clinics_count"]),
+            })
+        area_table.sort(key=lambda x: (-x["population"], x["area_name"]))
+
+        active_areas_list = [a for a in area_table if a["population"] > 0]
+        smallest_area = active_areas_list[-1] if active_areas_list else None
+        largest_area = active_areas_list[0] if active_areas_list else None
+
+        # Urban (CITY) vs Rural (TERRITORY) breakdown
+        urban_pop = sum(a["population"] for a in area_table if a["area_kind"] == "CITY")
+        urban_births = sum(a["enfants"] for a in area_table if a["area_kind"] == "CITY")
+        rural_pop = sum(a["population"] for a in area_table if a["area_kind"] != "CITY")
+        rural_births = sum(a["enfants"] for a in area_table if a["area_kind"] != "CITY")
+        area_kind_donut = [
+            {"name": "Villes (Urbain)", "value": urban_pop, "births": urban_births},
+            {"name": "Territoires (Rural)", "value": rural_pop, "births": rural_births},
+        ]
+
+        # 5. Top active health centers in scope
+        clinic_rows = conn.execute(text(f"""
+            SELECT c.id AS clinic_id, c.name AS clinic_name, c.area_id, c.area_name, c.province_name,
+                   count(b.birth_id) AS births,
+                   count(b.birth_id) FILTER (WHERE b.gender = 'M') AS boys,
+                   count(b.birth_id) FILTER (WHERE b.gender = 'F') AS girls
+            FROM clinics.v_clinics c
+            JOIN family.v_stats_births b ON b.clinic_id = c.id AND b.status = 'VALIDATED'
+            WHERE {wb} AND {wy}
+            GROUP BY c.id, c.name, c.area_id, c.area_name, c.province_name
+            ORDER BY births DESC, c.name ASC
+            LIMIT 20
+        """), year_params).mappings().all()
+        clinic_table = [
+            {
+                "clinic_id": str(r["clinic_id"]),
+                "clinic_name": r["clinic_name"],
+                "area_id": r["area_id"],
+                "area_name": r["area_name"],
+                "province_name": r["province_name"],
+                "births": int(r["births"]),
+                "boys": int(r["boys"]),
+                "girls": int(r["girls"]),
+            }
+            for r in clinic_rows
+        ]
+
+        # 6. Comparative multi-line series (like Reference Image 1 top-right):
+        # X-axis = Top 5-6 active territories (or top 5 clinics if filtered to a single territory), ascending by total.
+        # Lines = up to 6 representative years in the selected range.
+        available_years = [y["year"] for y in births_by_year]
+        if len(available_years) <= 6:
+            series_years = available_years
+        else:
+            # Take the 6 most recent years in the selected range for clear year-over-year comparison
+            series_years = available_years[-6:]
+
+        comparative_rows = []
+        comparative_unit = "area"
+        if len(active_areas_list) > 1 and series_years:
+            top_areas = active_areas_list[:6]
+            top_ids = [a["area_id"] for a in top_areas]
+            comp_raw = conn.execute(text(f"""
+                SELECT b.area_id AS unit_id,
+                       extract(year FROM b.birth_date)::int AS yr,
+                       count(*) AS n
+                FROM family.v_stats_births b
+                WHERE b.status = 'VALIDATED' AND {wb} AND {wy}
+                  AND b.area_id = ANY(:ids)
+                  AND extract(year FROM b.birth_date)::int = ANY(:yrs)
+                GROUP BY 1, 2
+            """), {**year_params, "ids": top_ids, "yrs": series_years}).mappings().all()
+            by_unit = {a["area_id"]: {} for a in top_areas}
+            for r in comp_raw:
+                by_unit[r["unit_id"]][int(r["yr"])] = int(r["n"])
+            # Ascending order from smallest to largest (mirrors Image 1's ascending curve)
+            for a in reversed(top_areas):
+                entry = {"label": a["area_name"], "id": a["area_id"], "total": a["enfants"]}
+                for y in series_years:
+                    entry[f"y{y}"] = by_unit[a["area_id"]].get(y, 0)
+                comparative_rows.append(entry)
+        elif clinic_table and series_years:
+            comparative_unit = "clinic"
+            top_clinics = clinic_table[:6]
+            top_cids = [c["clinic_id"] for c in top_clinics]
+            comp_raw = conn.execute(text(f"""
+                SELECT b.clinic_id::text AS unit_id,
+                       extract(year FROM b.birth_date)::int AS yr,
+                       count(*) AS n
+                FROM family.v_stats_births b
+                WHERE b.status = 'VALIDATED' AND {wb} AND {wy}
+                  AND b.clinic_id::text = ANY(:ids)
+                  AND extract(year FROM b.birth_date)::int = ANY(:yrs)
+                GROUP BY 1, 2
+            """), {**year_params, "ids": top_cids, "yrs": series_years}).mappings().all()
+            by_unit = {c["clinic_id"]: {} for c in top_clinics}
+            for r in comp_raw:
+                by_unit[r["unit_id"]][int(r["yr"])] = int(r["n"])
+            for c in reversed(top_clinics):
+                short_name = c["clinic_name"] if len(c["clinic_name"]) <= 20 else c["clinic_name"][:18] + "…"
+                entry = {"label": short_name, "fullName": c["clinic_name"], "id": c["clinic_id"], "total": c["births"]}
+                for y in series_years:
+                    entry[f"y{y}"] = by_unit[c["clinic_id"]].get(y, 0)
+                comparative_rows.append(entry)
+
+        # 7. Monthly trend (latest 24 months within selected period)
+        monthly_rows = conn.execute(text(f"""
+            SELECT to_char(b.birth_date, 'YYYY-MM') AS month,
+                   count(*) AS total,
+                   count(*) FILTER (WHERE b.gender = 'M') AS boys,
+                   count(*) FILTER (WHERE b.gender = 'F') AS girls
+            FROM family.v_stats_births b
+            WHERE b.status = 'VALIDATED' AND {wb} AND {wy}
+            GROUP BY 1
+            ORDER BY 1 DESC
+            LIMIT 24
+        """), year_params).mappings().all()
+        monthly_trend = [
+            {
+                "month": r["month"],
+                "total": int(r["total"]),
+                "boys": int(r["boys"]),
+                "girls": int(r["girls"]),
+            }
+            for r in reversed(monthly_rows)
+        ]
+
+    # Composition donut (always reflects real population split)
+    composition_donut = [
+        {"name": "Garçons (Enfants)", "value": int(period_row["boys"]), "key": "boys"},
+        {"name": "Filles (Enfants)", "value": int(period_row["girls"]), "key": "girls"},
+        {"name": "Femmes (Parents)", "value": int(kpi["femmes"]), "key": "women"},
+        {"name": "Hommes (Parents)", "value": int(kpi["hommes"]), "key": "men"},
+    ]
+
+    latest_yr = births_by_year[-1] if births_by_year else None
+    prev_yr = births_by_year[-2] if len(births_by_year) >= 2 else None
+
+    return {
+        "kpi": {
+            **kpi,
+            "naissances_periode": int(period_row["total"]),
+            "garcons": int(period_row["boys"]),
+            "filles": int(period_row["girls"]),
+            "naissances_simples": int(period_row["single_births"]),
+            "naissances_multiples": int(period_row["multiple_births"]),
+        },
+        "year_bounds": {
+            "min_year": int(bounds_row["min_year"]) if bounds_row["min_year"] is not None else None,
+            "max_year": int(bounds_row["max_year"]) if bounds_row["max_year"] is not None else None,
+        },
+        "summary": {
+            "active_provinces": int(period_row["active_provinces"]),
+            "active_areas": int(period_row["active_areas"]),
+            "total_areas": int(totals_row["total_areas"]),
+            "active_clinics": int(period_row["active_clinics"]),
+            "total_clinics": int(totals_row["total_clinics"]),
+            "smallest_area": smallest_area,
+            "largest_area": largest_area,
+            "latest_year": latest_yr["year"] if latest_yr else None,
+            "latest_year_births": latest_yr["total"] if latest_yr else 0,
+            "prev_year_births": prev_yr["total"] if prev_yr else 0,
+            "latest_yoy_pct": latest_yr["yoy_growth_pct"] if latest_yr else None,
+        },
+        "composition_donut": composition_donut,
+        "area_kind_donut": area_kind_donut,
+        "birth_types": birth_types,
+        "births_by_year": births_by_year,
+        "comparative": {
+            "unit": comparative_unit,
+            "years": series_years,
+            "rows": comparative_rows,
+        },
+        "area_table": area_table,
+        "clinic_table": clinic_table,
+        "monthly_trend": monthly_trend,
+    }

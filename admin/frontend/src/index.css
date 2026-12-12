@@ -2,56 +2,60 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ── PDL-145T — Sovereign Clinical & Civil Infrastructure ────────────── */
+/* ── PDL-145T — Unified Deep Teal & Pale Lavender Administration Suite ─────── */
 
 @layer base {
-  /* Import fonts */
-  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
 
   html {
-    font-family: 'Inter', system-ui, sans-serif;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
   body {
-    @apply bg-brand-purple text-primary-text font-sans;
+    background-color: #E9EAF7;
+    color: #1B2432;
+    font-feature-settings: "tnum" 1, "cv05" 1;
   }
 }
 
 @layer components {
-  /* ── Sovereign Flag Accent Dot — mandatory field indicator ─────────── */
+  /* Required field accent dot */
   .required-dot::after {
     content: '';
     display: inline-block;
     width: 6px;
     height: 6px;
     margin-left: 6px;
-    border-radius: 50%;
-    background: linear-gradient(135deg, #0077C8, #0E8A54, #FCD116);
+    border-radius: 9999px;
+    background: #0879B9;
     vertical-align: middle;
   }
 
-  /* ── ID / Code fields — JetBrains Mono ────────────────────────────── */
+  /* ID / Code fields — JetBrains Mono */
   .font-id {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    letter-spacing: 0.05em;
-  }
-
-  /* ── Provisoire warning banner ────────────────────────────────────── */
-  .provisoire-banner {
-    @apply bg-golden-yellow/20 border border-golden-yellow/40 rounded-lg px-4 py-3 text-body-sm;
-    color: #4d3e00;
-  }
-
-  .provisoire-banner::before {
-    content: '⚠️ ';
+    letter-spacing: 0.04em;
   }
 }
 
-@layer utilities {
-  /* No box-shadow depth — use tonal contrast and borders only (DESIGN.md rule) */
-  .elevation-none {
-    box-shadow: none !important;
-  }
+/* Subtle custom scrollbars matching Statistics app */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(6, 72, 90, 0.25);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(6, 72, 90, 0.45);
 }

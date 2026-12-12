@@ -68,45 +68,92 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-page-bg flex flex-col">
-      <header className="bg-sovereign-navy py-6 flex flex-col items-center relative">
-        <div className="absolute bottom-0 left-0 w-full h-1 flex">
-          <div className="flex-1 bg-republican-crimson" /><div className="flex-1 bg-golden-yellow" /><div className="flex-1 bg-congo-azure" />
-        </div>
-        <div className="flex flex-wrap items-center justify-center gap-4 px-4">
-          <img src="/logo.png" alt="Ministère de la Santé Publique" className="h-14 sm:h-20 bg-white rounded-md px-3 py-1 object-contain" />
-          <h1>
-            <img src="/pdl145t-logo.jpg" alt="PDL-145T" className="h-14 sm:h-20 bg-white rounded-md px-3 py-1 object-contain" />
-          </h1>
-        </div>
-        <p className="text-blue-100 text-body-md mt-2">Administration</p>
-      </header>
+    <div className="min-h-screen bg-[#E9EAF7] flex flex-col">
+      <main className="flex-1 flex items-center justify-center p-4 py-10">
+        <div className="bg-white max-w-md w-full overflow-hidden border border-[#D5D8EC] rounded-xl shadow-lg">
+          {/* Deep Teal Brand Header Banner (matching Statistics Login.tsx) */}
+          <div className="bg-[#06485A] px-8 py-6 text-white text-center">
+            <div className="flex flex-wrap items-center justify-center gap-4 mb-3">
+              <img
+                src="/drc-flag.svg"
+                alt="Drapeau de la RDC"
+                className="h-10 w-10 rounded-full object-cover object-left border border-white/30"
+              />
+              <img
+                src="/logo.png"
+                alt="Ministère de la Santé Publique"
+                className="h-12 object-contain bg-white rounded-md p-1"
+              />
+              <img
+                src="/pdl145t-logo.jpg"
+                alt="PDL-145T"
+                className="h-12 object-contain rounded-md bg-white p-0.5"
+              />
+            </div>
+            <h1 className="text-xl font-bold tracking-tight">Administration</h1>
+            <p className="text-xs text-white/75 mt-1">République Démocratique du Congo • PDL-145T</p>
+          </div>
 
-      <main className="flex-1 flex items-center justify-center px-4 py-8">
-        {!mustChange ? (
-          <form onSubmit={login.handleSubmit(onLogin)} className="w-full max-w-md bg-white rounded-3xl p-6 md:p-8 space-y-5 shadow-soft">
-            <h2 className="text-headline-md text-primary-text text-center font-semibold">Connexion administrateur</h2>
-            <ErrorBanner message={error} />
-            <Input label="Nom d'utilisateur" required autoComplete="username" placeholder="ex: admin.national.test"
-                   error={login.formState.errors.username?.message} {...login.register('username')} />
-            <Input label="Mot de passe" type="password" required autoComplete="current-password"
-                   error={login.formState.errors.password?.message} {...login.register('password')} />
-            <Button type="submit" fullWidth loading={login.formState.isSubmitting}>Se connecter</Button>
-          </form>
-        ) : (
-          <form onSubmit={change.handleSubmit(onChange)} className="w-full max-w-md bg-white rounded-3xl p-6 md:p-8 space-y-5 shadow-soft">
-            <h2 className="text-headline-md text-primary-text text-center font-semibold">Nouveau mot de passe</h2>
-            <p className="text-body-sm text-on-surface-variant text-center">
-              Votre mot de passe est provisoire. Choisissez un mot de passe personnel d'au moins 10 caractères.
-            </p>
-            <ErrorBanner message={error} />
-            <Input label="Nouveau mot de passe" type="password" required autoComplete="new-password"
-                   error={change.formState.errors.newPassword?.message} {...change.register('newPassword')} />
-            <Input label="Confirmer le mot de passe" type="password" required autoComplete="new-password"
-                   error={change.formState.errors.confirm?.message} {...change.register('confirm')} />
-            <Button type="submit" fullWidth loading={change.formState.isSubmitting}>Enregistrer et se connecter</Button>
-          </form>
-        )}
+          <div className="p-7 md:p-8">
+            {!mustChange ? (
+              <form onSubmit={login.handleSubmit(onLogin)} className="space-y-4">
+                <h2 className="text-[16px] font-bold text-[#1B2432] text-center">Connexion administrateur</h2>
+                <p className="text-center text-[#5A647A] text-xs -mt-2 mb-4">Authentification requise</p>
+                <ErrorBanner message={error} />
+                <Input
+                  label="Nom d'utilisateur"
+                  required
+                  autoComplete="username"
+                  placeholder="ex: admin.national.test"
+                  error={login.formState.errors.username?.message}
+                  {...login.register('username')}
+                />
+                <Input
+                  label="Mot de passe"
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                  error={login.formState.errors.password?.message}
+                  {...login.register('password')}
+                />
+                <div className="pt-1">
+                  <Button type="submit" fullWidth loading={login.formState.isSubmitting}>
+                    Se connecter
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <form onSubmit={change.handleSubmit(onChange)} className="space-y-4">
+                <h2 className="text-[16px] font-bold text-[#1B2432] text-center">Nouveau mot de passe</h2>
+                <p className="text-[12.5px] text-[#5A647A] text-center leading-relaxed">
+                  Votre mot de passe est provisoire. Choisissez un mot de passe personnel d'au moins 10 caractères.
+                </p>
+                <ErrorBanner message={error} />
+                <Input
+                  label="Nouveau mot de passe"
+                  type="password"
+                  required
+                  autoComplete="new-password"
+                  error={change.formState.errors.newPassword?.message}
+                  {...change.register('newPassword')}
+                />
+                <Input
+                  label="Confirmer le mot de passe"
+                  type="password"
+                  required
+                  autoComplete="new-password"
+                  error={change.formState.errors.confirm?.message}
+                  {...change.register('confirm')}
+                />
+                <div className="pt-1">
+                  <Button type="submit" fullWidth loading={change.formState.isSubmitting}>
+                    Enregistrer et se connecter
+                  </Button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
       </main>
       <Footer />
     </div>
