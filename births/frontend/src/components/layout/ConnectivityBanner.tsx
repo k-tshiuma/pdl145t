@@ -6,9 +6,9 @@ import { clsx } from 'clsx';
 /**
  * ConnectivityBanner — Sticky top-0 z-50 (DESIGN.md)
  * Toujours visible quand authentifié.
- * - Vert (validation-jade) : en ligne
- * - Jaune (golden-yellow) : connectivité dégradée
- * - Rouge (republican-crimson) : hors ligne
+ * - masqué : en ligne
+ * - ambre : connectivité dégradée / session expirée
+ * - rouge : hors ligne
  */
 export function ConnectivityBanner() {
   const status = useConnectivityStore((s) => s.status);
@@ -17,7 +17,7 @@ export function ConnectivityBanner() {
 
   if (status === 'online' && authNeeded && pending > 0) {
     return (
-      <div className="sticky top-0 z-50 flex items-center justify-center gap-2 px-4 py-2 text-body-sm font-semibold bg-golden-yellow text-ink" role="status">
+      <div className="sticky top-0 z-50 flex items-center justify-center gap-2 px-4 py-2 text-body-sm font-semibold bg-warn-bg text-warn-fg border-b border-warn-line" role="status">
         <AlertTriangle className="w-4 h-4" />
         <span>Session expirée — reconnectez-vous pour envoyer {pending} enregistrement(s) en attente</span>
       </div>
@@ -29,8 +29,8 @@ export function ConnectivityBanner() {
     <div
       className={clsx(
         'sticky top-0 z-50 flex items-center justify-center gap-2 px-4 py-2 text-body-sm font-semibold',
-        status === 'offline' && 'bg-republican-crimson text-white',
-        status === 'degraded' && 'bg-golden-yellow text-ink',
+        status === 'offline' && 'bg-danger-fg text-white',
+        status === 'degraded' && 'bg-warn-bg text-warn-fg border-b border-warn-line',
       )}
       role="status"
       aria-live="polite"

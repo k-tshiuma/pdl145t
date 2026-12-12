@@ -6,20 +6,20 @@ import { Footer } from './Footer';
 /**
  * Layout principal avec TopBar et ConnectivityBanner.
  * Le contenu de la page est rendu via React Router <Outlet />.
- * Padding bottom pour le NavDock fixe (76px) sauf sur le dashboard.
+ * Bottom padding leaves room for the floating phone navigation, or for the step dock.
  */
 export function AppLayout() {
   const location = useLocation();
   const isDashboard = location.pathname === '/';
 
   return (
-    <div className="min-h-screen bg-page-bg flex flex-col w-full shadow-soft relative">
+    <div className="min-h-screen flex flex-col w-full relative">
       <ConnectivityBanner />
       <TopBar />
-      <main className={`flex-1 px-4 ${isDashboard ? 'pb-8' : 'pb-dock'}`}>
+      <main className={`flex-1 w-full px-4 md:px-6 ${isDashboard ? 'pb-6' : 'pb-28 md:pb-10'}`}>
         <Outlet />
       </main>
-      {isDashboard && <Footer />}
+      {isDashboard && <Footer bottomSpace />}
     </div>
   );
 }

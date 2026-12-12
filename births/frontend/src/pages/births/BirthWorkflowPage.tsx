@@ -75,7 +75,7 @@ export function BirthWorkflowPage() {
     <div className="flex flex-col min-h-[calc(100vh-64px)]">
       <StepperNav stepIndex={store.stepIndex} />
 
-      <div className="flex-1 p-4 md:p-6 max-w-5xl mx-auto w-full">
+      <div className="flex-1 py-4 md:py-6 max-w-5xl mx-auto w-full">
         {renderStep()}
         <div className="h-32 w-full flex-shrink-0" />
       </div>

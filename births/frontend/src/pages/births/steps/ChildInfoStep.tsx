@@ -5,6 +5,9 @@ import { Input } from '../../../components/ui/Input';
 import { RadioGroup } from '../../../components/ui/RadioGroup';
 
 import { useBirthDraftStore } from '../../../stores/birth-draft.store';
+import { SectionCard } from '../../../components/ui/Card';
+import { StepTitle } from '../../../components/ui/Display';
+import { Baby, CalendarClock, MapPin, UserRound } from 'lucide-react';
 
 const nameRegex = /^[A-Za-zÀ-ÿ\s-]+$/;
 const noSpecialCharsRegex = /^[A-Za-zÀ-ÿ0-9\s-]*$/;
@@ -60,23 +63,19 @@ export function ChildInfoStep({ onNext }: ChildInfoStepProps) {
   };
 
   return (
-    <div className="space-y-3">
-      <div>
-        <h2 className="text-headline-lg text-sovereign-navy">Informations du nouveau-né</h2>
-        <p className="text-body-md text-on-surface-variant mt-1">
-          Enregistrez les données d'identification de l'enfant.
-        </p>
-      </div>
+    <div className="space-y-4">
+      <StepTitle title="Informations du nouveau-né">
+        Enregistrez les données d'identification de l'enfant.
+      </StepTitle>
 
-      <form id="step-form" onSubmit={handleSubmit(onSubmit)} className="space-y-3">
+      <form id="step-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         {/* Identité */}
-        <div className="bg-[#0B3C5D] border-none rounded-xl p-4 space-y-3 [&_label]:!text-white [&_p]:!text-white/80">
-          <h3 className="text-headline-sm font-bold text-white">Identité</h3>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <SectionCard title="Identité" icon={<Baby />}>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <Input
               label="Prénom(s)"
               required
+              icon={<UserRound />}
               error={errors.first_names?.message}
               {...register('first_names')}
             />
@@ -103,28 +102,28 @@ export function ChildInfoStep({ onNext }: ChildInfoStepProps) {
             error={errors.gender?.message}
             {...register('gender')}
           />
-        </div>
+        </SectionCard>
 
         {/* Naissance */}
-        <div className="bg-[#32B8C6] border-none rounded-xl p-4 space-y-3 [&_label]:!text-white [&_p]:!text-white/80">
-          <h3 className="text-headline-sm font-bold text-white">Naissance</h3>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <SectionCard title="Naissance" icon={<CalendarClock />}>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Input
               label="Date et heure de naissance"
               type="datetime-local"
               required
+              icon={<CalendarClock />}
               error={errors.birth_datetime?.message}
               {...register('birth_datetime')}
             />
             <Input
               label="Lieu de naissance"
+              icon={<MapPin />}
               placeholder="Nom du centre ou de la localité"
               {...register('birth_place')}
             />
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <RadioGroup
               label="Type de naissance"
               options={[
@@ -146,7 +145,7 @@ export function ChildInfoStep({ onNext }: ChildInfoStepProps) {
               />
             )}
           </div>
-        </div>
+        </SectionCard>
       </form>
     </div>
   );

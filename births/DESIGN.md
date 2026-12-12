@@ -1,241 +1,129 @@
 ---
-name: Sovereign Clinical & Civil Infrastructure
+name: PDL-145T Births — app identity
 colors:
-  surface: '#f9f9ff'
-  surface-dim: '#cfdaf2'
-  surface-bright: '#f9f9ff'
-  surface-container-lowest: '#ffffff'
-  surface-container-low: '#f0f3ff'
-  surface-container: '#e7eeff'
-  surface-container-high: '#dee8ff'
-  surface-container-highest: '#d8e3fb'
-  on-surface: '#111c2d'
-  on-surface-variant: '#44474d'
-  inverse-surface: '#263143'
-  inverse-on-surface: '#ecf1ff'
-  outline: '#74777e'
-  outline-variant: '#c4c6ce'
-  surface-tint: '#4b5f7f'
-  primary: '#000d21'
-  on-primary: '#ffffff'
-  primary-container: '#0c2340'
-  on-primary-container: '#778bad'
-  inverse-primary: '#b3c7ec'
-  secondary: '#0061a5'
-  on-secondary: '#ffffff'
-  secondary-container: '#57aafe'
-  on-secondary-container: '#003d6b'
-  tertiary: '#715c00'
-  on-tertiary: '#ffffff'
-  tertiary-container: '#cba700'
-  on-tertiary-container: '#4d3e00'
-  error: '#ba1a1a'
-  on-error: '#ffffff'
-  error-container: '#ffdad6'
-  on-error-container: '#93000a'
-  primary-fixed: '#d5e3ff'
-  primary-fixed-dim: '#b3c7ec'
-  on-primary-fixed: '#031c38'
-  on-primary-fixed-variant: '#334766'
-  secondary-fixed: '#d2e4ff'
-  secondary-fixed-dim: '#9fcaff'
-  on-secondary-fixed: '#001d36'
-  on-secondary-fixed-variant: '#00497e'
-  tertiary-fixed: '#ffe17b'
-  tertiary-fixed-dim: '#ecc300'
-  on-tertiary-fixed: '#231b00'
-  on-tertiary-fixed-variant: '#554500'
-  background: '#f9f9ff'
-  on-background: '#111c2d'
-  surface-variant: '#d8e3fb'
+  page-from: '#F9DCCB'      # peach gradient, top
+  page-to: '#F3C7B0'        # peach gradient, bottom
+  surface: '#FFFFFF'        # cards and screens
+  subtle: '#F5F5F5'         # sub-panels, value cards, inactive tiles
+  accent-50: '#FFF1E8'      # icon tiles, tints
+  accent-100: '#FFE0CC'
+  accent-400: '#FF6A13'     # decoration only — never text or behind text
+  accent-600: '#C8460A'     # primary fill (white text 4.84:1), active pill, KPI numbers on white
+  accent-700: '#A3380A'     # small orange text on tints / grey, hover
+  heading: '#1A1A1A'
+  muted: '#6B6B6B'          # labels and secondary text on white or #F5F5F5
+  line: '#ECE4DE'           # decorative separators
+  line-strong: '#8E857E'    # control borders (3.62:1 on white)
+  warn-bg: '#FEF3C7'
+  warn-fg: '#92400E'
+  ok-bg: '#DCFCE7'
+  ok-fg: '#166534'
+  danger-bg: '#FEE2E2'
+  danger-fg: '#B91C1C'
 typography:
-  display-lg:
-    fontFamily: Inter
-    fontSize: 40px
-    fontWeight: '700'
-    lineHeight: 48px
-    letterSpacing: -0.02em
-  display-lg-mobile:
-    fontFamily: Inter
-    fontSize: 30px
-    fontWeight: '700'
-    lineHeight: 38px
-    letterSpacing: -0.01em
-  headline-lg:
-    fontFamily: Inter
-    fontSize: 28px
-    fontWeight: '700'
-    lineHeight: 36px
-    letterSpacing: -0.01em
-  headline-lg-mobile:
-    fontFamily: Inter
-    fontSize: 22px
-    fontWeight: '700'
-    lineHeight: 28px
-    letterSpacing: 0em
-  headline-md:
-    fontFamily: Inter
-    fontSize: 20px
-    fontWeight: '600'
-    lineHeight: 28px
-    letterSpacing: 0em
-  headline-sm:
-    fontFamily: Inter
-    fontSize: 18px
-    fontWeight: '600'
-    lineHeight: 24px
-    letterSpacing: 0em
-  body-lg:
-    fontFamily: Inter
-    fontSize: 17px
-    fontWeight: '500'
-    lineHeight: 26px
-    letterSpacing: 0em
-  body-md:
-    fontFamily: Inter
-    fontSize: 15px
-    fontWeight: '400'
-    lineHeight: 22px
-    letterSpacing: 0em
-  body-sm:
-    fontFamily: Inter
-    fontSize: 13px
-    fontWeight: '400'
-    lineHeight: 18px
-    letterSpacing: 0.01em
-  label-lg:
-    fontFamily: JetBrains Mono
-    fontSize: 14px
-    fontWeight: '600'
-    lineHeight: 20px
-    letterSpacing: 0.04em
-  label-md:
-    fontFamily: JetBrains Mono
-    fontSize: 12px
-    fontWeight: '600'
-    lineHeight: 16px
-    letterSpacing: 0.05em
-  label-sm:
-    fontFamily: JetBrains Mono
-    fontSize: 10px
-    fontWeight: '700'
-    lineHeight: 14px
-    letterSpacing: 0.06em
+  family: Plus Jakarta Sans (400, 500, 600, 700, 800), self-hosted with @fontsource
+  ids: JetBrains Mono (500, 600), self-hosted — identifiers, NIN, act numbers
+  kpi: 40px / 44px, 700
+  kpi-sm: 28px / 32px, 700
+  scale: display-lg … label-sm kept from the previous system (tailwind.config.ts)
 rounded:
-  sm: 0.125rem
-  DEFAULT: 0.25rem
-  md: 0.375rem
-  lg: 0.5rem
-  xl: 0.75rem
-  full: 9999px
+  card: 24px
+  tile: 20px
+  field: 16px
+  pill: 9999px
+shadow:
+  card: 0 8px 24px rgba(120, 60, 20, 0.08)
+  float: 0 12px 32px rgba(200, 70, 10, 0.18)
 spacing:
-  gutter: 1.25rem
-  gutter-mobile: 0.75rem
-  margin: 2rem
-  margin-mobile: 1rem
-  space-xs: 0.25rem
-  space-sm: 0.5rem
-  space-md: 1rem
-  space-lg: 1.5rem
-  space-xl: 2.5rem
+  gutter-phone: 16px
+  gutter-desktop: 24px
+  card-padding: 16px (phone) / 20px
+  touch-target: 44px minimum, 52px for fields and main buttons
 ---
 
-## Brand & Style
+## Character
 
-This design system delivers a mission-critical, sovereign operational interface engineered for high-stakes governmental deployments across the 145 territories of the Democratic Republic of the Congo. The brand environment bridges public registry authority with immediate medical triage. The aesthetic balance merges **Institutional Utility** with **Humanitarian Robustness**: unadorned, dependable, hyper-legible, and stripped of ornamental latency.
+A professional clinical and civil-registry tool for the Programme PDL-145T (Democratic Republic of
+the Congo), used by doctors, nurses and maids in clinics and by civil registrars. The look is warm
+and calm — soft peach page, white rounded surfaces, one vivid orange accent — while every legal
+state keeps its own unmistakable colour. The interface is in French.
 
-### Core Character
-- **Institutional Authority:** Sovereign visual presence conveying national trust, official validation, and permanent record durability.
-- **Surgical Lucidity:** High visual contrast, generous touch targets, and unambiguous status signaling built explicitly for healthcare workers operating under low ambient lighting, rural clinic constraints, or intense solar glare.
-- **Fail-Safe Orientation:** Clear step-by-step progressions ("Suivant / Précédent") that eliminate operator cognitive fatigue during field data collection and patient intake.
-- **Tactile Dependability:** Substantial surfaces, thick borders, and distinct states designed for ruggedized touch tablets and field devices operated with gloves or single-handed grips.
+## Colour rules
 
-## Colors
+- **Accent (orange)** marks what you can act on and where you are: primary buttons, the active
+  navigation item, the current step, active filter pills, KPI numbers.
+  - `accent-600` `#C8460A` is the only orange allowed behind white text (4.84:1) and for orange
+    text on white.
+  - `accent-700` `#A3380A` is used for small orange text on tinted or grey panels.
+  - `accent-400` `#FF6A13` (the reference orange) fails contrast with white (2.87:1): decoration
+    only (glows, bars, rules).
+- **States never use the accent.** Amber = pre-registration, drafts, offline, warnings
+  (`warn-*`); green = validated, synced, success (`ok-*`); red = refused, cancelled, duplicates,
+  errors (`danger-*`). Every state also has a text label or icon, never colour alone.
+- Text directly on the peach page uses `heading` (or `heading` at 80% opacity for descriptions);
+  `muted` grey is only for text on white or `#F5F5F5` surfaces.
+- Control borders use `line-strong` so inputs and outlined buttons stay identifiable (WCAG 1.4.11).
 
-The color palette grounds the sovereign authority of the state while adhering strictly to WCAG 2.1 AAA accessibility metrics for clinical and civil records under variable lighting conditions.
-
-### Primary Spectrum
-- **Deep Sovereign Navy (`#0C2340`):** Anchors headers, primary command bars, and dominant action surfaces. Evokes governance and solemn stability.
-- **Congo Azure (`#0077C8`):** Operates as the active dynamic color for primary forward actions, focal selection outlines, interactive state tags, and vital health record links.
-
-### Republic & Clinical Indicators
-- **Official Golden Yellow (`#FCD116`):** Dedicated to attention-demanding states, pending national sync notices, caution warnings, and high-priority civil review banners.
-- **Republican Crimson (`#CE1126`):** Reserved strictly for critical medical alerts, biological discrepancies, unrecoverable data deletion warnings, and mandatory emergency overrides.
-- **Validation Jade (`#0E8A54`):** Represents certified civil identity status, successfully synchronized biometric records, and positive clinical test findings.
-
-### Neutral & Environmental Values
-- **Canvas Base (`#F8FAFC`):** Low eye-strain clinical neutral that avoids the glare of pure white.
-- **Surface Elevation (`#FFFFFF`):** High-opacity white for legible card containers and triage data sheets.
-- **Surface Dark Alternate (`#06111E`):** Field mode backdrop for battery conservation and twilight field operation.
-- **Ink Primary (`#0F172A`):** Maximum-contrast slate black for all primary diagnostic text, NIN (Numéro d'Identification Nationale), and field inputs.
-- **Border Structural (`#CBD5E1`):** High-definition separation lines that maintain UI boundaries on low-tier IPS screens.
+| Pair | Ratio |
+|---|---|
+| white on `#C8460A` | 4.84 |
+| `#C8460A` on white | 4.84 |
+| `#A3380A` on `#FFF1E8` / `#F5F5F5` | 6.08 / 6.16 |
+| `#6B6B6B` on white / `#F5F5F5` | 5.33 / 4.89 |
+| `#1A1A1A` on `#F3C7B0` | 11.28 |
+| `#92400E` on `#FEF3C7` | 6.37 |
+| `#166534` on `#DCFCE7` | 6.49 |
+| `#B91C1C` on `#FEE2E2` / white | 5.30 / 6.47 |
+| `#8E857E` border on white | 3.62 |
 
 ## Typography
 
-The type system prioritizes structural stability and immediate character distinction under high-stress triage situations.
+Plus Jakarta Sans everywhere: bold titles, semibold labels, oversized numerals for KPIs and
+clinical values (`text-kpi`, `text-kpi-sm`). JetBrains Mono (`font-id`) for identifiers, NIN and
+act numbers, so characters cannot be confused. Fonts are bundled with the app (no CDN): Births
+works offline.
 
-- **Primary Interface (Inter):** Deployed for all human-readable headlines, clinical questions, form labels, and patient histories. Font weights are elevated (minimum `500` for body text in field-entry contexts) to ensure readability on dusty or scratched tablet glass.
-- **Data Engine (JetBrains Mono):** Monospaced utility font applied rigorously to official identity keys, national health insurance numbers (NNI), biometric hash signatures, geolocation coordinates, and offline queue sequence counters. The fixed width prevents character alignment confusion during quick verification runs.
+## Shapes and depth
 
-## Layout & Spacing
+Cards 24px, tiles 20px, fields 16px; buttons, tabs, chips and filters are fully pill-shaped.
+Shadows are soft and warm (`shadow-card`); the floating navigation and primary buttons use
+`shadow-float`. Every interactive element shows a 2px `accent-600` focus ring on keyboard focus.
 
-The layout is built around an explicit tactile target system designed for industrial and field healthcare usage. Touch target zones must never fall below **52px** in physical height on tablets and phones.
+## Components (src/components)
 
-### Grid Architecture
-- **Desktop / Clinical Dashboard:** 12-column grid, fluid within a maximum width of `1440px`, with `1.25rem` gutters and `2rem` outer margins.
-- **Rugged Field Tablet (7" - 10"):** 6-column fluid structure. Fixed bottom action dock anchored to the lower viewport for continuous thumbnail access.
-- **Handheld Mobile:** Single-column stacked workflow, prioritizing rapid vertical linear scrolling with `1rem` margins and `0.75rem` internal gutters.
+| Component | Use |
+|---|---|
+| `ui/Button` | `primary` (orange pill), `secondary` (outlined pill), `ghost`, `danger` (red fill), `danger-outline` |
+| `ui/Input`, `ui/Select` | 52px fields, 16px radius, optional left `icon` and right `trailing` slot |
+| `ui/RadioGroup` | radio options drawn as pills; the native radio input stays (visually hidden) |
+| `ui/ValueInput` | clinical value card: label left, large number field right (Apgar, SpO₂) |
+| `ui/Card` | `Card`, `SectionCard` (titled card with icon tile), `IconTile`, `Notice` (state banner) |
+| `ui/Tile` | dashboard category tile with count badge (count also read out as " (n)") |
+| `ui/Display` | `StatusChip`, `Avatar` (initials), `ValueCard` (KPI), `StatPair`, `FilterPills`, `PageHeader`, `StepTitle`, `EmptyState` |
+| `layout/TopBar` | logos, user, logout, and the navigation: floating bottom bar on phones, inline pills from 768px |
+| `layout/StepperNav` | scrollable step pills (current orange, done with a check, upcoming grey) |
+| `layout/NavDock` | floating Précédent (outlined) / Suivant (orange) dock of the registration steps |
+| `layout/AuthShell` | welcome-screen card for sign-in and unlock |
 
-### Stepper Flow Model
-Form workflows follow strict linear partitioning: one identity group or health parameter set per screen. The layout reserves a fixed bottom operational zone (`76px` height minimum) separating the **"Suivant"** and **"Précédent"** commands to prevent input mistakes during emergency entries.
+Navigation shows only the pages each role could already open: clinic staff — Accueil (tableau de
+bord), Nouvel enregistrement, Synchronisation; civil registrars — Actes à valider,
+Synchronisation. Queues (drafts, duplicates, refused acts) are reached from dashboard tiles.
 
-## Elevation & Depth
+## Clinical and legal rules (unchanged)
 
-To remain usable on low-cost TN/IPS screens and in clinical settings with direct sunlight or minimal night illumination, visual depth is communicated through **structural boundaries and tonal contrast** rather than soft ambient blurs.
+- Vitamin K and ophthalmic ointment are **preventive care**, shown in their own card, separate
+  from vaccines (Hep B, BCG), with the banner « La vitamine K est un soin préventif et non un
+  vaccin. »
+- Pre-registration documents always carry the amber notice that they are not a legally valid
+  birth certificate (Loi n°87-010 du 1er août 1987).
+- No clinical thresholds are applied by the forms; values are recorded as entered.
+- No coat of arms, seal, stamp or signature block until the ministries validate them.
 
-### Surface Tiers
-- **Tier 0 (Canvas):** Ground layer (`#F8FAFC`), passive and non-interactive.
-- **Tier 1 (Record Cards & Modals):** Crisp `#FFFFFF` surface enclosed by a `1.5px` border of `#CBD5E1`.
-- **Tier 2 (Active Focus & Sticky Headers):** Pure `#FFFFFF` anchored with a subtle bottom-line accent in Sovereign Navy (`#0C2340`) and an offset edge line (`0 2px 0 0 #0C2340`).
-- **Tier 3 (Persistent System Strip):** Highly visible, continuous offline/online connectivity bar pinned across the topmost display edge using a distinct inset status border.
+## Birth certificate PDF (backend/src/services/pdf.service.ts)
 
-No translucent glass or blurred backdrops are permitted, ensuring deterministic rendering speed on resource-constrained hardware.
-
-## Shapes
-
-The design uses a **Soft (Level 1)** geometric silhouette. Corner rounding is capped at conservative thresholds (`4px` to `8px`) to maximize data density, respect paper-based government archive metaphors, and deliver a serious, official silhouette.
-
-- **Buttons & Control Surfaces:** `4px` radius (`0.25rem`). Maintains structural firmness.
-- **Cards, Enclosures & Data Tables:** `8px` radius (`0.5rem`). Delivers clear separation without soft, consumer-oriented pill aesthetic.
-- **Status Pills & Metric Tokens:** Strictly bounded tags with `4px` radius to maintain legible alignment with monospaced reference data.
-
-## Components
-
-### 1. Offline & Connectivity Banner (Bandeau d'état réseau)
-A persistent, full-width status anchor locked directly above the main system header.
-- **Offline State:** Background `#CE1126` (Republican Crimson), text white, bold uppercase with an un-synced queue metric: `MODE HORS-LIGNE — 14 REGISTRES EN ATTENTE DE SYNCHRONISATION`.
-- **Syncing State:** Background `#FCD116` (Official Golden Yellow), text `#0C2340`, animated rotation icon.
-- **Online / Cloud Certified:** Background `#0E8A54`, text white, quiet icon indicator with last timestamp: `SYNCHRONISÉ — KINSHASA SERVEUR CENTRAL`.
-
-### 2. Dual Navigation Dock ("Précédent" / "Suivant")
-Fixed dual-button system pinned to the bottom of multi-step civil and medical forms:
-- **Bouton Suivant (Forward Action):** Occupies 65% of horizontal docking space. Solid `#0077C8` (Congo Azure) background with white text, `56px` touch height, heavy bold weight (`600`), and a right-facing directional glyph.
-- **Bouton Précédent (Back Action):** Occupies 35% of horizontal space. Ghost-bordered design: `#FFFFFF` fill with `2px` solid `#0C2340` border and `#0C2340` text. Never uses icons alone; always labeled clearly to prevent accidental record cancellation.
-
-### 3. Identity & Clinical Input Fields
-- Form controls must feature a minimum physical height of `52px`.
-- Inactive border: `1.5px` solid `#CBD5E1`.
-- Active focus state: `2.5px` solid `#0077C8` with an interior `2px` white padding buffer.
-- Mandatory field identification features a discrete sovereign flag accent dot instead of an unobtrusive red asterisk.
-- Monospaced formatting automatically applied to identity numbers (`NNI: XXXX-XXXX-XXXX`).
-
-### 4. Patient Triage & Civil Ledger Cards
-- Rectangular containers rendered in `#FFFFFF` with a left border strip (`4px` width) coded by status:
-  - **Vert (#0E8A54):** Dossier validé et enregistré.
-  - **Jaune (#FCD116):** Données incomplètes / En attente de biométrie.
-  - **Rouge (#CE1126):** Urgence clinique / Conflit d'identité territoriale.
-- Padding inside cards is locked to `space-md` (`1rem`).
-
-### 5. Selection Controls (Checkboxes & Radios)
-- Checkboxes and radio targets measure `24x24px` within a minimum touch bounding box of `48x48px`.
-- High-contrast states: Checked checkboxes use a solid `#0C2340` fill with a high-visibility white checkmark (`3px` stroke).
+A4, white page, printable. The accent appears only in the thin page frame, the header and footer
+rules and the section titles. State banners keep their own colours: amber « DOCUMENT DE
+PRÉ-ENREGISTREMENT », green « ACTE VALIDÉ PAR L'OFFICIER D'ÉTAT CIVIL ». Text is set in Plus
+Jakarta Sans embedded with `@pdf-lib/fontkit` (fonts in backend/assets/fonts, SIL OFL; Helvetica
+if they are missing). Content, fields, QR code and the SHA-256 hash are unchanged; stored PDFs are
+never regenerated by a layout change.

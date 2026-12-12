@@ -12,28 +12,30 @@
     "lint": "eslint src --ext .ts,.tsx"
   },
   "dependencies": {
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/plus-jakarta-sans": "^5.3.1",
+    "@hookform/resolvers": "^3.9.0",
+    "axios": "^1.7.7",
+    "clsx": "^2.1.1",
+    "date-fns": "^3.6.0",
+    "lucide-react": "^0.441.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.26.2",
-    "zustand": "^4.5.5",
     "react-hook-form": "^7.53.0",
-    "@hookform/resolvers": "^3.9.0",
+    "react-router-dom": "^6.26.2",
     "zod": "^3.23.8",
-    "axios": "^1.7.7",
-    "lucide-react": "^0.441.0",
-    "date-fns": "^3.6.0",
-    "clsx": "^2.1.1"
+    "zustand": "^4.5.5"
   },
   "devDependencies": {
     "@types/react": "^18.3.10",
     "@types/react-dom": "^18.3.0",
-    "typescript": "^5.6.2",
-    "vite": "^5.4.8",
     "@vitejs/plugin-react": "^4.3.1",
-    "tailwindcss": "^3.4.13",
+    "@vitest/ui": "^2.1.1",
     "autoprefixer": "^10.4.20",
     "postcss": "^8.4.47",
-    "vitest": "^2.1.1",
-    "@vitest/ui": "^2.1.1"
+    "tailwindcss": "^3.4.13",
+    "typescript": "^5.6.2",
+    "vite": "^5.4.8",
+    "vitest": "^2.1.1"
   }
 }

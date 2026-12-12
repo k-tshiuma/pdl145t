@@ -4,7 +4,8 @@ import { api } from '../../services/api';
 import * as outbox from '../../offline/outbox';
 import { flush, refreshCounts, retry, useOfflineStore } from '../../offline/sync';
 import { Button } from '../../components/ui/Button';
-import { BackToDashboard } from '../../components/layout/BackToDashboard';
+import { Card, Notice } from '../../components/ui/Card';
+import { Avatar, PageHeader, StatPair, StatusChip } from '../../components/ui/Display';
 import { Input } from '../../components/ui/Input';
 
 const STATUS_LABELS: Record<string, string> = {
@@ -63,31 +64,37 @@ export function SyncPage() {
   };
 
   return (
-    <div className="max-w-3xl mx-auto py-6 space-y-6">
-      <BackToDashboard />
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-headline-lg text-sovereign-navy">Synchronisation</h1>
-          <p className="text-body-md text-on-surface-variant">
-            {pending} en attente · {rejected} refusé(s)
-            {lastSyncAt && ` · dernier envoi ${new Date(lastSyncAt).toLocaleTimeString('fr-FR')}`}
-          </p>
+    <div className="max-w-3xl mx-auto py-5 md:py-8 space-y-4">
+      <PageHeader back title="Synchronisation" description={
+        <>
+          {pending} en attente · {rejected} refusé(s)
+          {lastSyncAt && ` · dernier envoi ${new Date(lastSyncAt).toLocaleTimeString('fr-FR')}`}
+        </>
+      } />
+
+      <Card className="p-4 sm:p-5 space-y-4">
+        <StatPair items={[
+          { label: 'En attente', value: pending, tone: pending > 0 ? 'warn' : 'accent' },
+          { label: 'Refusé(s)', value: rejected, tone: rejected > 0 ? 'danger' : 'accent' },
+          { label: 'Envoyés', value: sent.length, tone: 'ok' },
+        ]} />
+        <div className="flex sm:justify-end">
+          <Button onClick={syncNow} loading={syncing} size="lg" className="gap-2 w-full sm:w-auto" data-testid="sync-now">
+            <RefreshCw className="w-5 h-5" /> Synchroniser maintenant
+          </Button>
         </div>
-        <Button onClick={syncNow} loading={syncing} className="gap-2" data-testid="sync-now">
-          <RefreshCw className="w-4 h-4" /> Synchroniser maintenant
-        </Button>
-      </div>
+      </Card>
 
       {authNeeded && (
-        <div className="bg-golden-yellow/20 border border-golden-yellow rounded-lg p-4 text-body-sm" role="alert">
+        <Notice tone="warn" role="alert">
           Votre session a expiré. Reconnectez-vous en ligne pour envoyer les enregistrements :
           ils restent conservés sur cet appareil.
-        </div>
+        </Notice>
       )}
 
       {olderLocked > 0 && (
-        <form onSubmit={recover} className="bg-white rounded-2xl shadow-soft p-5 space-y-3">
-          <p className="text-body-md flex items-center gap-2"><KeyRound className="w-5 h-5" />
+        <form onSubmit={recover} className="bg-white rounded-card shadow-card p-4 sm:p-5 space-y-3">
+          <p className="text-body-md flex items-center gap-2"><KeyRound className="w-5 h-5 text-accent-700" />
             {olderLocked} enregistrement(s) ont été enregistrés avec votre ancien mot de passe.
           </p>
           <Input label="Ancien mot de passe" type="password" value={oldPassword} onChange={(e) => setOldPassword(e.target.value)} />
@@ -96,28 +103,33 @@ export function SyncPage() {
         </form>
       )}
 
-      <section className="bg-white rounded-2xl shadow-soft divide-y divide-outline-variant/50">
-        {items === null && <p className="p-6 text-center text-on-surface-variant">Chargement…</p>}
+      <section className="bg-white rounded-card shadow-card divide-y divide-line">
+        {items === null && <p className="p-6 text-center text-muted">Chargement…</p>}
         {items?.length === 0 && (
-          <p className="p-6 text-center text-on-surface-variant">Aucun enregistrement en attente sur cet appareil.</p>
+          <p className="p-6 text-center text-muted">Aucun enregistrement en attente sur cet appareil.</p>
         )}
         {items?.map((e) => (
           <div key={e.client_id} className="p-4 flex flex-wrap items-center gap-3" data-testid="outbox-item">
-            <CloudOff className={e.status === 'rejected' ? 'w-5 h-5 text-error' : 'w-5 h-5 text-golden-yellow'} />
+            <Avatar name={e.summary.child} tone={e.status === 'rejected' ? 'danger' : 'warn'} />
             <div className="flex-1 min-w-[12rem]">
-              <p className="font-semibold text-ink">{e.summary.child}</p>
-              <p className="text-body-sm text-on-surface-variant">
+              <p className="font-bold text-heading flex flex-wrap items-center gap-2">
+                {e.summary.child}
+                <StatusChip tone={e.status === 'rejected' ? 'danger' : 'warn'} icon={<CloudOff />}>
+                  {e.status === 'rejected' ? 'Refusé' : 'En attente'}
+                </StatusChip>
+              </p>
+              <p className="text-body-sm text-muted">
                 Naissance {e.summary.birth.replace('T', ' ')}{e.summary.mother && ` · mère ${e.summary.mother}`}
                 {' · '}saisi le {new Date(e.created_at).toLocaleString('fr-FR')}
               </p>
               {e.status === 'rejected'
-                ? <p className="text-body-sm text-error mt-1">Refusé : {e.error}</p>
-                : e.attempts > 0 && <p className="text-body-sm text-on-surface-variant mt-1">{e.attempts} tentative(s) — nouvel essai automatique</p>}
+                ? <p className="text-body-sm text-danger-fg mt-1">Refusé : {e.error}</p>
+                : e.attempts > 0 && <p className="text-body-sm text-muted mt-1">{e.attempts} tentative(s) — nouvel essai automatique</p>}
             </div>
             {e.status === 'rejected' && (
               <>
                 <Button size="sm" variant="secondary" onClick={async () => { await retry(e); await load(); }}>Réessayer</Button>
-                <Button size="sm" variant="ghost" onClick={() => discard(e)}><Trash2 className="w-4 h-4" /></Button>
+                <Button size="sm" variant="ghost" onClick={() => discard(e)} aria-label="Supprimer"><Trash2 className="w-4 h-4" /></Button>
               </>
             )}
           </div>
@@ -125,11 +137,13 @@ export function SyncPage() {
       </section>
 
       {sent.length > 0 && (
-        <section className="bg-white rounded-2xl shadow-soft p-4 space-y-2">
-          <h2 className="font-semibold">Envoyés pendant cette session</h2>
+        <section className="bg-white rounded-card shadow-card p-4 sm:p-5 space-y-1">
+          <h2 className="text-headline-sm font-bold text-heading mb-2">Envoyés pendant cette session</h2>
           {sent.map((r) => (
-            <div key={r.client_id} className="text-body-sm flex flex-wrap items-center gap-2" data-testid="sent-item">
-              <CheckCircle2 className="w-4 h-4 text-validation-jade" />
+            <div key={r.client_id} className="text-body-sm flex flex-wrap items-center gap-3 py-2 border-t border-line first-of-type:border-0" data-testid="sent-item">
+              <span className="w-9 h-9 rounded-full bg-ok-bg text-ok-fg flex items-center justify-center shrink-0" aria-hidden="true">
+                <CheckCircle2 className="w-5 h-5" />
+              </span>
               <span className="flex-1">
                 {r.summary?.child && <strong>{r.summary.child} · </strong>}
                 {STATUS_LABELS[r.status]}{r.child_system_id && ` — ${r.child_system_id}`}

@@ -3,12 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Eye, EyeOff, AlertCircle } from 'lucide-react';
+import { Eye, EyeOff, AlertCircle, User, Lock } from 'lucide-react';
 import { useAuthStore } from '../../stores/auth.store';
 import { api } from '../../services/api';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Footer } from '../../components/layout/Footer';
+import { AuthShell } from '../../components/layout/AuthShell';
+import { Notice } from '../../components/ui/Card';
 import type { ApiResponse, LoginResponse } from '../../types';
 import { unlockOnline } from '../../offline/session';
 
@@ -54,20 +56,17 @@ function ChangePasswordForm({ credentials, onDone }: {
   };
 
   return (
-    <form
-      onSubmit={handleSubmit(onSubmit)}
-      className="w-full max-w-md bg-white rounded-3xl p-6 md:p-8 space-y-5 shadow-soft z-10 relative"
-    >
-      <h2 className="text-headline-md text-primary-text text-center font-semibold">Nouveau mot de passe</h2>
-      <p className="text-body-sm text-on-surface-variant text-center">
-        Votre mot de passe est provisoire. Choisissez un mot de passe personnel d'au moins 10 caractères.
-      </p>
+    <AuthShell>
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+      <div className="text-center space-y-2">
+        <h2 className="text-headline-lg-mobile sm:text-headline-lg font-bold text-heading">Nouveau mot de passe</h2>
+        <p className="text-body-md text-muted">
+          Votre mot de passe est provisoire. Choisissez un mot de passe personnel d'au moins 10 caractères.
+        </p>
+      </div>
 
       {serverError && (
-        <div className="flex items-start gap-2 bg-error-container p-3 rounded text-body-sm text-error">
-          <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
-          <span>{serverError}</span>
-        </div>
+        <Notice tone="danger" icon={<AlertCircle />}>{serverError}</Notice>
       )}
 
       <Input label="Nouveau mot de passe" type="password" required autoComplete="new-password"
@@ -75,10 +74,11 @@ function ChangePasswordForm({ credentials, onDone }: {
       <Input label="Confirmer le mot de passe" type="password" required autoComplete="new-password"
              error={errors.confirm?.message} {...register('confirm')} />
 
-      <Button type="submit" fullWidth loading={isSubmitting}>
+      <Button type="submit" fullWidth size="lg" loading={isSubmitting}>
         Enregistrer et se connecter
       </Button>
     </form>
+    </AuthShell>
   );
 }
 
@@ -121,83 +121,64 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-page-bg flex flex-col w-full relative overflow-hidden">
-      {/* Top Bar */}
-      <header className="bg-sovereign-navy py-6 flex flex-col items-center justify-center w-full relative shadow-sm z-20">
-        <div className="absolute bottom-0 left-0 w-full h-1 flex">
-          <div className="flex-1 bg-republican-crimson"></div>
-          <div className="flex-1 bg-golden-yellow"></div>
-          <div className="flex-1 bg-congo-azure"></div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-center gap-4 px-4">
-          <img src="/logo.png" alt="Ministère de la Santé Publique" className="h-14 sm:h-20 bg-white rounded-md px-3 py-1 object-contain" />
-          <h1>
-            <img src="/pdl145t-logo.jpg" alt="PDL-145T" className="h-14 sm:h-20 bg-white rounded-md px-3 py-1 object-contain" />
-          </h1>
-        </div>
-        <p className="text-blue-100 text-body-md mt-2 text-center">
-          Système d'enregistrement des naissances
-        </p>
-      </header>
-
-      {/* Main Content */}
-      <div className="flex-1 flex flex-col items-center justify-center px-4 z-10 w-full py-8 md:py-0">
+    <div className="min-h-screen flex flex-col w-full relative">
+      <div className="flex-1 flex flex-col items-center justify-center px-4 w-full py-8 md:py-12">
         {mustChange && <ChangePasswordForm credentials={mustChange} onDone={signIn} />}
 
         {/* Formulaire */}
-        {!mustChange && <form
-          onSubmit={handleSubmit(onSubmit)}
-          className="w-full max-w-md bg-white rounded-3xl p-6 md:p-8 space-y-5 shadow-soft z-10 relative"
-        >
-          <h2 className="text-headline-md text-primary-text text-center font-semibold">Welcome Back</h2>
+        {!mustChange && <AuthShell>
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+          <div className="text-center space-y-2">
+            <h2 className="text-headline-lg-mobile sm:text-headline-lg font-bold text-heading">Connexion</h2>
+            <p className="text-body-md text-muted">Système d'enregistrement des naissances</p>
+          </div>
 
           {serverError && (
-            <div className="flex items-start gap-2 bg-error-container p-3 rounded text-body-sm text-error">
-              <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
-              <span>{serverError}</span>
-            </div>
+            <Notice tone="danger" icon={<AlertCircle />}>{serverError}</Notice>
           )}
 
           <Input
             label="Nom d'utilisateur"
             placeholder="ex: agent.test"
+            autoComplete="username"
+            icon={<User />}
             required
             error={errors.username?.message}
             {...register('username')}
           />
 
-          <div className="relative">
-            <Input
-              label="Mot de passe"
-              type={showPassword ? 'text' : 'password'}
-              placeholder="••••••••"
-              required
-              error={errors.password?.message}
-              {...register('password')}
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3 top-[42px] text-on-surface-variant hover:text-ink"
-              aria-label={showPassword ? 'Masquer' : 'Afficher'}
-            >
-              {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-            </button>
-          </div>
+          <Input
+            label="Mot de passe"
+            type={showPassword ? 'text' : 'password'}
+            placeholder="••••••••"
+            autoComplete="current-password"
+            icon={<Lock />}
+            required
+            error={errors.password?.message}
+            trailing={
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="flex items-center justify-center w-10 h-10 rounded-full text-muted hover:text-heading hover:bg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-600"
+                aria-label={showPassword ? 'Masquer' : 'Afficher'}
+              >
+                {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+              </button>
+            }
+            {...register('password')}
+          />
 
-          <Button type="submit" fullWidth loading={isSubmitting}>
+          <Button type="submit" fullWidth size="lg" loading={isSubmitting}>
             Se connecter
           </Button>
 
-          <p className="text-center text-body-sm text-on-surface-variant">
+          <p className="text-center text-body-sm text-muted">
             Contactez votre administrateur si vous n'avez pas de compte
           </p>
-        </form>}
+        </form>
+        </AuthShell>}
       </div>
-      
-      {/* Decorative background blob */}
-      <div className="absolute top-0 left-0 w-full h-64 bg-brand-purple rounded-b-[40px] z-0 opacity-10 hidden"></div>
+
       <Footer />
     </div>
   );

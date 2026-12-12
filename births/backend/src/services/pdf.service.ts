@@ -1,4 +1,5 @@
-import { PDFDocument, rgb, StandardFonts, PDFFont } from 'pdf-lib';
+import { PDFDocument, PDFPage, rgb, StandardFonts, PDFFont, RGB } from 'pdf-lib';
+import fontkit from '@pdf-lib/fontkit';
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
@@ -26,6 +27,38 @@ function readMinistryLogo(): Buffer | null {
   }
   return ministryLogo;
 }
+
+/** Plus Jakarta Sans (SIL OFL, births/backend/assets/fonts), read once; Helvetica if missing. */
+const FONT_DIR = path.resolve(__dirname, '../../assets/fonts');
+let jakarta: { regular: Buffer; bold: Buffer } | null | undefined;
+function readJakarta(): { regular: Buffer; bold: Buffer } | null {
+  if (jakarta === undefined) {
+    try {
+      jakarta = {
+        regular: fs.readFileSync(path.join(FONT_DIR, 'PlusJakartaSans-Regular.ttf')),
+        bold: fs.readFileSync(path.join(FONT_DIR, 'PlusJakartaSans-Bold.ttf')),
+      };
+    } catch (err) {
+      logger.warn('Certificate font missing: certificates use Helvetica', { error: (err as Error).message });
+      jakarta = null;
+    }
+  }
+  return jakarta;
+}
+
+/** Certificate colours: accent only for the frame, rules and section titles (DESIGN.md). */
+const hex = (h: string): RGB => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
+const PALETTE = {
+  ink: hex('#1A1A1A'),
+  muted: hex('#5C5C5C'),
+  accent: hex('#C8460A'),      // frame, rules
+  accentText: hex('#A3380A'),  // section titles
+  accentSoft: hex('#F6C9AE'),  // light rule under section titles
+  warnBg: hex('#FEF3C7'), warnFg: hex('#92400E'), warnLine: hex('#D97706'),
+  okBg: hex('#DCFCE7'), okFg: hex('#166534'), okLine: hex('#16A34A'),
+  white: rgb(1, 1, 1),
+};
+type Palette = typeof PALETTE;
 
 /**
  * Service de génération des actes de naissance au format PDF.
@@ -77,74 +110,75 @@ export class PDFService {
     const { width, height } = page.getSize();
 
     // Polices
-    const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
-    const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
+    const fonts = readJakarta();
+    let fontBold: PDFFont;
+    let fontRegular: PDFFont;
+    if (fonts) {
+      pdfDoc.registerFontkit(fontkit);
+      fontBold = await pdfDoc.embedFont(fonts.bold, { subset: true });
+      fontRegular = await pdfDoc.embedFont(fonts.regular, { subset: true });
+    } else {
+      fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+      fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
+    }
+    const c = PALETTE;
+    const margin = 44;
+    const right = width - margin;
+    const centered = (text: string, font: PDFFont, size: number) => (width - font.widthOfTextAtSize(text, size)) / 2;
 
-    // Couleurs du design system
-    const navyColor = rgb(0.047, 0.137, 0.251);    // #0C2340
-    const azureColor = rgb(0.0, 0.467, 0.784);     // #0077C8
-    const textColor = rgb(0.067, 0.110, 0.176);    // #111C2D
-    const lightGray = rgb(0.906, 0.922, 1.0);      // #E7EEFF
+    // ── Cadre ───────────────────────────────────────────────────────────
+    page.drawRectangle({ x: 20, y: 20, width: width - 40, height: height - 40, borderColor: c.accent, borderWidth: 1.2 });
 
     // ── En-tête ─────────────────────────────────────────────────────────
-    // Bannière navale en-tête
-    page.drawRectangle({
-      x: 0,
-      y: height - 120,
-      width,
-      height: 120,
-      color: navyColor,
-    });
-
     page.drawText('RÉPUBLIQUE DÉMOCRATIQUE DU CONGO', {
-      x: 40,
-      y: height - 32,
-      size: 13,
-      font: fontBold,
-      color: rgb(1, 1, 1),
+      x: margin, y: height - 56, size: 13, font: fontBold, color: c.ink,
     });
 
-    // Ministry logo on a white box (the logo spells out the ministry's name).
-    const logoBox = { x: 40, y: height - 112, width: 40, height: 64 };
+    // Ministry logo (the logo spells out the ministry's name).
+    const logoBox = { x: margin, y: height - 124, width: 0, height: 56 };
     const logoPng = readMinistryLogo();
     if (logoPng) {
       const logo = await pdfDoc.embedPng(logoPng);
-      const logoSize = logo.scaleToFit(200, logoBox.height - 8);
-      logoBox.width = logoSize.width + 12;
-      page.drawRectangle({ ...logoBox, color: rgb(1, 1, 1) });
-      page.drawImage(logo, { x: logoBox.x + 6, y: logoBox.y + 4, ...logoSize });
+      const logoSize = logo.scaleToFit(190, logoBox.height);
+      logoBox.width = logoSize.width;
+      page.drawImage(logo, { x: logoBox.x, y: logoBox.y, ...logoSize });
     } else {
-      logoBox.width = 0;
       page.drawText('MINISTÈRE DE LA SANTÉ PUBLIQUE', {
-        x: 40, y: height - 72, size: 11, font: fontRegular, color: rgb(0.8, 0.88, 1),
+        x: margin, y: height - 84, size: 11, font: fontRegular, color: c.muted,
       });
     }
 
+    if (logoBox.width) {
+      page.drawLine({
+        start: { x: logoBox.x + logoBox.width + 12, y: logoBox.y + 6 },
+        end: { x: logoBox.x + logoBox.width + 12, y: logoBox.y + logoBox.height - 6 },
+        thickness: 1, color: c.accentSoft,
+      });
+    }
     page.drawText('PROGRAMME PDL-145T', {
-      x: logoBox.width ? logoBox.x + logoBox.width + 14 : 40,
-      y: logoBox.width ? logoBox.y + logoBox.height / 2 - 4 : height - 92,
+      x: logoBox.width ? logoBox.x + logoBox.width + 24 : margin,
+      y: logoBox.width ? logoBox.y + logoBox.height / 2 - 4 : height - 104,
       size: 10,
-      font: fontRegular,
-      color: rgb(0.8, 0.88, 1),
+      font: fontBold,
+      color: c.muted,
     });
 
-    // ── QR code de vérification (dans le bandeau, à droite) ───────────────
+    // ── QR code de vérification (en haut à droite) ──────────────────────
     // The QR code opens the public verification page for this certificate.
     const qrData = `${config.pdf.verifyBaseUrl}/${cert.id}`;
     const qrPng = await QRCode.toBuffer(qrData, { type: 'png', errorCorrectionLevel: 'M', margin: 1, width: 300 });
     const qrImage = await pdfDoc.embedPng(qrPng);
-    const qrSize = 96;
-    page.drawRectangle({ x: width - 40 - qrSize - 4, y: height - 116, width: qrSize + 8, height: qrSize + 8, color: rgb(1, 1, 1) });
-    page.drawImage(qrImage, { x: width - 40 - qrSize, y: height - 112, width: qrSize, height: qrSize });
+    const qrSize = 92;
+    page.drawRectangle({ x: right - qrSize - 6, y: height - 136, width: qrSize + 6, height: qrSize + 6, borderColor: c.accentSoft, borderWidth: 1 });
+    page.drawImage(qrImage, { x: right - qrSize - 3, y: height - 133, width: qrSize, height: qrSize });
+
+    // Filet d'en-tête
+    page.drawLine({ start: { x: margin, y: height - 148 }, end: { x: right, y: height - 148 }, thickness: 2, color: c.accent });
 
     // ── Titre du document ─────────────────────────────────────────────────
-    const titleY = height - 160;
+    const titleY = height - 186;
     page.drawText('ACTE DE NAISSANCE', {
-      x: width / 2 - 110,
-      y: titleY,
-      size: 20,
-      font: fontBold,
-      color: navyColor,
+      x: centered('ACTE DE NAISSANCE', fontBold, 22), y: titleY, size: 22, font: fontBold, color: c.ink,
     });
 
     // Dates of events at the clinic are shown in the clinic's time zone.
@@ -152,127 +186,105 @@ export class PDFService {
     // Once validated by the civil registrar (decision 0001), the act carries its number and the validation.
     const validated = cert.legal_status === 'LEGALLY_VALIDATED';
     const registrar = validated && cert.validated_by ? await this.staffName(cert.validated_by) : null;
-    const jade = rgb(0.0, 0.47, 0.33);
+    const stateFg = validated ? c.okFg : c.warnFg;
 
     const subtitle = validated ? "- ACTE VALIDÉ PAR L'OFFICIER D'ÉTAT CIVIL -" : '- DOCUMENT DE PRÉ-ENREGISTREMENT -';
     page.drawText(subtitle, {
-      x: (width - fontRegular.widthOfTextAtSize(subtitle, 10)) / 2,
-      y: titleY - 25,
-      size: 10,
-      font: fontRegular,
-      color: validated ? jade : rgb(0.7, 0.4, 0),
+      x: centered(subtitle, fontBold, 10), y: titleY - 22, size: 10, font: fontBold, color: stateFg,
     });
 
     // (!) Mention légale prominente
-    page.drawRectangle({
-      x: 40,
-      y: titleY - 65,
-      width: width - 80,
-      height: 30,
-      color: validated ? rgb(0.85, 0.95, 0.9) : rgb(1, 0.855, 0.412), // vert clair / golden yellow clair
-    });
-
+    const bannerY = titleY - 66;
+    page.drawRectangle({ x: margin, y: bannerY, width: right - margin, height: 30, color: validated ? c.okBg : c.warnBg });
+    page.drawRectangle({ x: margin, y: bannerY, width: 4, height: 30, color: validated ? c.okLine : c.warnLine });
     page.drawText(
       validated
         ? `Validé le ${new Date(cert.validated_at!).toLocaleDateString('fr-FR', { timeZone: clinic.timezone })}`
           + ` par ${registrar ?? "l'officier d'état civil"}, officier d'état civil${clinic.location ? ` (${clinic.location})` : ''}.`
         : '(!) Ce document est un pré-enregistrement. Validation officielle par l\'officier d\'état civil requise.',
-      {
-        x: 50,
-        y: titleY - 52,
-        size: 8,
-        font: fontBold,
-        color: validated ? jade : rgb(0.286, 0.235, 0),
-      }
+      { x: margin + 14, y: bannerY + 11, size: 8.5, font: fontBold, color: stateFg }
     );
 
     // ── Numéro de dossier ─────────────────────────────────────────────────
-    const refY = titleY - 100;
+    const refY = bannerY - 30;
     page.drawText(validated ? `N° de l'acte : ${cert.certificate_number}` : `N° de dossier : ${cert.certificate_number ?? 'En attente d\'attribution'}`, {
-      x: 40,
-      y: refY,
-      size: 10,
-      font: fontBold,
-      color: navyColor,
+      x: margin, y: refY, size: 10, font: fontBold, color: c.ink,
     });
 
-    page.drawText(`Date d'émission : ${new Date().toLocaleDateString('fr-FR', { timeZone: clinic.timezone })}`, {
-      x: 350,
-      y: refY,
-      size: 10,
-      font: fontRegular,
-      color: textColor,
+    const issued = `Date d'émission : ${new Date().toLocaleDateString('fr-FR', { timeZone: clinic.timezone })}`;
+    page.drawText(issued, {
+      x: right - fontRegular.widthOfTextAtSize(issued, 10), y: refY, size: 10, font: fontRegular, color: c.ink,
     });
 
     // ── Section : Identité de l'enfant ────────────────────────────────────
-    let y = refY - 40;
-    y = this.drawSection(page, fontBold, fontRegular, 'IDENTITÉ DE L\'ENFANT', y, width, navyColor, lightGray);
+    let y = refY - 28;
+    y = this.drawSection(page, fontBold, 'IDENTITÉ DE L\'ENFANT', y, margin, right, c);
 
     const childFullName = [child.first_names, child.last_name, child.post_names].filter(Boolean).join(' ');
-    y = this.drawField(page, fontBold, fontRegular, 'Nom complet', childFullName, y, textColor);
-    y = this.drawField(page, fontBold, fontRegular, 'Identifiant système', `${child.system_id ?? 'Non attribué'} (!) Provisoire`, y, textColor);
-    y = this.drawField(page, fontBold, fontRegular, 'Date et heure de naissance', this.formatDateTime(child.birth_datetime), y, textColor);
-    y = this.drawField(page, fontBold, fontRegular, 'Lieu de naissance', child.birth_place ?? 'Non renseigné', y, textColor);
-    y = this.drawField(page, fontBold, fontRegular, 'Sexe', child.gender === 'M' ? 'Masculin' : child.gender === 'F' ? 'Féminin' : 'Non déterminé', y, textColor);
-    y = this.drawField(page, fontBold, fontRegular, 'Type de naissance', this.translateBirthType(child.birth_type), y, textColor);
+    y = this.drawField(page, fontBold, fontRegular, 'Nom complet', childFullName, y, c);
+    y = this.drawField(page, fontBold, fontRegular, 'Identifiant système', `${child.system_id ?? 'Non attribué'} (!) Provisoire`, y, c);
+    y = this.drawField(page, fontBold, fontRegular, 'Date et heure de naissance', this.formatDateTime(child.birth_datetime), y, c);
+    y = this.drawField(page, fontBold, fontRegular, 'Lieu de naissance', child.birth_place ?? 'Non renseigné', y, c);
+    y = this.drawField(page, fontBold, fontRegular, 'Sexe', child.gender === 'M' ? 'Masculin' : child.gender === 'F' ? 'Féminin' : 'Non déterminé', y, c);
+    y = this.drawField(page, fontBold, fontRegular, 'Type de naissance', this.translateBirthType(child.birth_type), y, c);
 
     // ── Section : Père ────────────────────────────────────────────────────
-    y -= 10;
-    y = this.drawSection(page, fontBold, fontRegular, 'PÈRE', y, width, navyColor, lightGray);
+    y -= 8;
+    y = this.drawSection(page, fontBold, 'PÈRE', y, margin, right, c);
 
     if (child.father_unknown) {
-      y = this.drawField(page, fontBold, fontRegular, 'Statut', `Père inconnu - ${child.father_unknown_reason ?? 'Raison non précisée'} (!) À valider`, y, textColor);
+      y = this.drawField(page, fontBold, fontRegular, 'Statut', `Père inconnu - ${child.father_unknown_reason ?? 'Raison non précisée'} (!) À valider`, y, c);
     } else if (father) {
       const fatherName = [father.first_names, father.last_name, father.post_names].filter(Boolean).join(' ');
-      y = this.drawField(page, fontBold, fontRegular, 'Nom complet', fatherName, y, textColor);
-      y = this.drawField(page, fontBold, fontRegular, 'Numéro d\'Identité', father.nin ?? 'Non renseigné', y, textColor);
-      y = this.drawField(page, fontBold, fontRegular, 'Date de naissance', father.birth_date ?? 'Non renseignée', y, textColor);
+      y = this.drawField(page, fontBold, fontRegular, 'Nom complet', fatherName, y, c);
+      y = this.drawField(page, fontBold, fontRegular, 'Numéro d\'Identité', father.nin ?? 'Non renseigné', y, c);
+      y = this.drawField(page, fontBold, fontRegular, 'Date de naissance', father.birth_date ?? 'Non renseignée', y, c);
     } else {
-      y = this.drawField(page, fontBold, fontRegular, 'Statut', 'Informations non disponibles', y, textColor);
+      y = this.drawField(page, fontBold, fontRegular, 'Statut', 'Informations non disponibles', y, c);
     }
 
     // ── Section : Mère ────────────────────────────────────────────────────
-    y -= 10;
-    y = this.drawSection(page, fontBold, fontRegular, 'MÈRE', y, width, navyColor, lightGray);
+    y -= 8;
+    y = this.drawSection(page, fontBold, 'MÈRE', y, margin, right, c);
 
     if (child.mother_unknown) {
-      y = this.drawField(page, fontBold, fontRegular, 'Statut', `Mère inconnue - ${child.mother_unknown_reason ?? 'Raison non précisée'} (!) À valider`, y, textColor);
+      y = this.drawField(page, fontBold, fontRegular, 'Statut', `Mère inconnue - ${child.mother_unknown_reason ?? 'Raison non précisée'} (!) À valider`, y, c);
     } else if (mother) {
       const motherName = [mother.first_names, mother.last_name, mother.post_names].filter(Boolean).join(' ');
-      y = this.drawField(page, fontBold, fontRegular, 'Nom complet', motherName, y, textColor);
-      y = this.drawField(page, fontBold, fontRegular, 'Numéro d\'Identité', mother.nin ?? 'Non renseigné', y, textColor);
-      y = this.drawField(page, fontBold, fontRegular, 'Date de naissance', mother.birth_date ?? 'Non renseignée', y, textColor);
+      y = this.drawField(page, fontBold, fontRegular, 'Nom complet', motherName, y, c);
+      y = this.drawField(page, fontBold, fontRegular, 'Numéro d\'Identité', mother.nin ?? 'Non renseigné', y, c);
+      y = this.drawField(page, fontBold, fontRegular, 'Date de naissance', mother.birth_date ?? 'Non renseignée', y, c);
     }
 
     // ── Section : Centre d'enregistrement ────────────────────────────────
-    y -= 10;
-    y = this.drawSection(page, fontBold, fontRegular, 'ENREGISTREMENT', y, width, navyColor, lightGray);
-    y = this.drawField(page, fontBold, fontRegular, 'Centre de santé', clinic.name, y, textColor);
-    if (clinic.location) y = this.drawField(page, fontBold, fontRegular, 'Localisation', clinic.location, y, textColor);
-    y = this.drawField(page, fontBold, fontRegular, 'Date d\'enregistrement', this.formatDateTime(birth.created_at, clinic.timezone), y, textColor);
+    y -= 8;
+    y = this.drawSection(page, fontBold, 'ENREGISTREMENT', y, margin, right, c);
+    y = this.drawField(page, fontBold, fontRegular, 'Centre de santé', clinic.name, y, c);
+    if (clinic.location) y = this.drawField(page, fontBold, fontRegular, 'Localisation', clinic.location, y, c);
+    y = this.drawField(page, fontBold, fontRegular, 'Date d\'enregistrement', this.formatDateTime(birth.created_at, clinic.timezone), y, c);
 
     // ── Pied de page ──────────────────────────────────────────────────────
     page.drawLine({
-      start: { x: 40, y: 80 },
-      end: { x: width - 40, y: 80 },
-      thickness: 1,
-      color: navyColor,
+      start: { x: margin, y: 84 },
+      end: { x: right, y: 84 },
+      thickness: 1.2,
+      color: c.accent,
     });
 
     page.drawText(
       'PDL-145T - Système d\'enregistrement des naissances - République Démocratique du Congo',
-      { x: 40, y: 65, size: 7, font: fontRegular, color: rgb(0.5, 0.5, 0.5) }
+      { x: margin, y: 68, size: 7, font: fontRegular, color: c.muted }
     );
 
     page.drawText(
       validated
         ? `Acte validé par l'officier d'état civil - N° ${cert.certificate_number}`
         : '(!) Document de pré-enregistrement - Non valable comme acte d\'état civil sans validation officielle',
-      { x: 40, y: 50, size: 7, font: fontBold, color: validated ? jade : rgb(0.7, 0.3, 0) }
+      { x: margin, y: 54, size: 7, font: fontBold, color: stateFg }
     );
 
     page.drawText(`Vérifier cet acte : scannez le QR code ou ouvrez ${qrData}`, {
-      x: 40, y: 35, size: 7, font: fontRegular, color: rgb(0.3, 0.3, 0.3),
+      x: margin, y: 40, size: 7, font: fontRegular, color: c.muted,
     });
 
     // ── Sauvegarder le PDF ────────────────────────────────────────────────
@@ -330,24 +342,21 @@ export class PDFService {
     }
   }
 
-  private drawSection(
-    page: any, fontBold: PDFFont, _fontReg: PDFFont,
-    title: string, y: number, width: number,
-    color: ReturnType<typeof rgb>, bgColor: ReturnType<typeof rgb>
-  ): number {
-    page.drawRectangle({ x: 40, y: y - 22, width: width - 80, height: 22, color: bgColor });
-    page.drawText(title, { x: 48, y: y - 15, size: 10, font: fontBold, color });
-    return y - 35;
+  /** Section title in the accent colour, with a short bar before it and a light rule below. */
+  private drawSection(page: PDFPage, fontBold: PDFFont, title: string, y: number, left: number, right: number, c: Palette): number {
+    page.drawRectangle({ x: left, y: y - 15, width: 3, height: 12, color: c.accent });
+    page.drawText(title, { x: left + 10, y: y - 13, size: 10, font: fontBold, color: c.accentText });
+    page.drawLine({ start: { x: left, y: y - 21 }, end: { x: right, y: y - 21 }, thickness: 0.8, color: c.accentSoft });
+    return y - 34;
   }
 
   private drawField(
-    page: any, fontBold: PDFFont, fontReg: PDFFont,
-    label: string, value: string, y: number,
-    color: ReturnType<typeof rgb>
+    page: PDFPage, fontBold: PDFFont, fontReg: PDFFont,
+    label: string, value: string, y: number, c: Palette
   ): number {
-    page.drawText(`${label} :`, { x: 48, y, size: 9, font: fontBold, color });
-    page.drawText(value, { x: 200, y, size: 9, font: fontReg, color });
-    return y - 18;
+    page.drawText(`${label} :`, { x: 54, y, size: 9, font: fontBold, color: c.ink });
+    page.drawText(value, { x: 212, y, size: 9, font: fontReg, color: c.ink });
+    return y - 17;
   }
 
   /**

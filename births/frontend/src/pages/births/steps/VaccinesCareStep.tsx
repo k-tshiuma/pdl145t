@@ -3,7 +3,9 @@ import { Input } from '../../../components/ui/Input';
 import { RadioGroup } from '../../../components/ui/RadioGroup';
 
 import { useBirthDraftStore } from '../../../stores/birth-draft.store';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, Syringe, ShieldPlus, CalendarClock, Hash } from 'lucide-react';
+import { SectionCard } from '../../../components/ui/Card';
+import { StepTitle } from '../../../components/ui/Display';
 
 interface VaccinesCareStepProps {
   onNext: () => void;
@@ -31,28 +33,23 @@ export function VaccinesCareStep({ onNext }: VaccinesCareStepProps) {
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-headline-lg text-sovereign-navy">Vaccins et soins préventifs</h2>
-        <p className="text-body-md text-on-surface-variant mt-1">
-          Enregistrement des vaccins administrés et des soins préventifs initiaux.
-        </p>
-      </div>
+    <div className="space-y-4">
+      <StepTitle title="Vaccins et soins préventifs">
+        Enregistrement des vaccins administrés et des soins préventifs initiaux.
+      </StepTitle>
 
       <div className="provisoire-banner">
         Les protocoles médicaux (produits, doses, délais) doivent être validés
         par le Ministère de la Santé RDC avant toute mise en production.
       </div>
 
-      <form id="step-form" onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+      <form id="step-form" onSubmit={handleSubmit(onSubmit)} className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
         {/* Section Vaccins */}
-        <div className="bg-[#0B3C5D] border-none rounded-xl p-4 space-y-4 [&_label]:!text-white [&_p]:!text-white">
-          <h3 className="text-headline-sm font-bold text-white">Vaccins</h3>
-
+        <SectionCard title="Vaccins" icon={<Syringe />} tone="neutral">
           {/* Hépatite B */}
-          <div className="space-y-3 border-b border-white/20 pb-4">
-            <p className="text-body-lg font-semibold">Hépatite B</p>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-3 bg-subtle rounded-tile p-4">
+            <p className="text-body-lg font-bold text-heading">Hépatite B</p>
+            <div className="grid grid-cols-1 gap-4">
               <RadioGroup
                 label="Administré"
                 options={[
@@ -64,11 +61,13 @@ export function VaccinesCareStep({ onNext }: VaccinesCareStepProps) {
               <Input
                 label="Date et heure d'administration"
                 type="datetime-local"
+                icon={<CalendarClock />}
                 {...register('hepatitis_b_date')}
               />
             </div>
             <Input
               label="Numéro de lot"
+              icon={<Hash />}
               placeholder="Traçabilité pharmacovigilance"
               {...register('hepatitis_b_batch')}
             />
@@ -79,9 +78,9 @@ export function VaccinesCareStep({ onNext }: VaccinesCareStepProps) {
           </div>
 
           {/* BCG */}
-          <div className="space-y-3">
-            <p className="text-body-lg font-semibold">BCG</p>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-3 bg-subtle rounded-tile p-4">
+            <p className="text-body-lg font-bold text-heading">BCG</p>
+            <div className="grid grid-cols-1 gap-4">
               <RadioGroup
                 label="Administré"
                 options={[
@@ -93,32 +92,33 @@ export function VaccinesCareStep({ onNext }: VaccinesCareStepProps) {
               <Input
                 label="Date d'administration"
                 type="date"
+                icon={<CalendarClock />}
                 {...register('bcg_date')}
               />
             </div>
             <Input
               label="Numéro de lot"
+              icon={<Hash />}
+              id="input-bcg-batch"
               {...register('bcg_batch')}
             />
           </div>
-        </div>
+        </SectionCard>
 
         {/* Section Soins préventifs — SÉPARÉE des vaccins */}
-        <div className="bg-[#089083] border-none rounded-xl p-4 space-y-4 [&_label]:!text-white [&_p]:!text-white">
-          <h3 className="text-headline-sm font-bold text-white">Soins préventifs</h3>
-
+        <SectionCard title="Soins préventifs" icon={<ShieldPlus />} tone="ok">
           {/* ⚠️ Banner OBLIGATOIRE (DESIGN.md rule) */}
-          <div className="bg-white/20 border border-white/30 rounded-lg p-3 flex items-start gap-2">
-            <AlertCircle className="w-5 h-5 text-white flex-shrink-0 mt-0.5" />
-            <p className="text-body-sm text-white font-medium">
+          <div className="bg-ok-bg border border-ok-line rounded-field p-3 flex items-start gap-2">
+            <AlertCircle className="w-5 h-5 text-ok-fg flex-shrink-0 mt-0.5" />
+            <p className="text-body-sm text-ok-fg font-semibold">
               La vitamine K est un soin préventif et non un vaccin.
             </p>
           </div>
 
           {/* Vitamine K */}
-          <div className="space-y-3 border-b border-white/20 pb-4">
-            <p className="text-body-lg font-semibold">Vitamine K</p>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-3 bg-subtle rounded-tile p-4">
+            <p className="text-body-lg font-bold text-heading">Vitamine K</p>
+            <div className="grid grid-cols-1 gap-4">
               <RadioGroup
                 label="Administrée"
                 options={[
@@ -130,6 +130,7 @@ export function VaccinesCareStep({ onNext }: VaccinesCareStepProps) {
               <Input
                 label="Date et heure"
                 type="datetime-local"
+                icon={<CalendarClock />}
                 {...register('vitamin_k_date')}
               />
             </div>
@@ -140,9 +141,9 @@ export function VaccinesCareStep({ onNext }: VaccinesCareStepProps) {
           </div>
 
           {/* Pommade ophtalmique */}
-          <div className="space-y-3">
-            <p className="text-body-lg font-semibold">Pommade ophtalmique</p>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-3 bg-subtle rounded-tile p-4">
+            <p className="text-body-lg font-bold text-heading">Pommade ophtalmique</p>
+            <div className="grid grid-cols-1 gap-4">
               <RadioGroup
                 label="Administrée"
                 options={[
@@ -154,6 +155,8 @@ export function VaccinesCareStep({ onNext }: VaccinesCareStepProps) {
               <Input
                 label="Date et heure"
                 type="datetime-local"
+                icon={<CalendarClock />}
+                id="input-ophthalmic-date"
                 {...register('ophthalmic_date')}
               />
             </div>
@@ -162,7 +165,7 @@ export function VaccinesCareStep({ onNext }: VaccinesCareStepProps) {
               {...register('ophthalmic_notes')}
             />
           </div>
-        </div>
+        </SectionCard>
       </form>
     </div>
   );
