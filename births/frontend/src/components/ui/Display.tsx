@@ -1,5 +1,7 @@
 import React from 'react';
 import { clsx } from 'clsx';
+import { Link } from 'react-router-dom';
+import { ChevronRight } from 'lucide-react';
 import { BackToDashboard } from '../layout/BackToDashboard';
 import { IconTile } from './Card';
 
@@ -53,22 +55,32 @@ export function Avatar({ name, tone = 'accent', size = 'md' }: {
 }
 
 /**
- * Value card: label on the left, oversized number on the right (or below on small cards).
- * Numbers use accent-600, which passes AA on white.
+ * Value card: label, then an oversized number (accent-600, AA on white).
+ * With `to`, the whole card is a link (e.g. to the list behind a dashboard figure).
  */
-export function ValueCard({ label, value, hint, icon, className, ...props }: {
-  label: string; value: React.ReactNode; hint?: React.ReactNode; icon?: React.ReactNode; className?: string;
+export function ValueCard({ label, value, hint, icon, to, className, ...props }: {
+  label: string; value: React.ReactNode; hint?: React.ReactNode; icon?: React.ReactNode; to?: string; className?: string;
 } & React.HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div className={clsx('bg-white rounded-card shadow-card p-4 sm:p-5 flex flex-col gap-3', className)} {...props}>
+  const body = (
+    <>
       <div className="flex items-center gap-2.5">
         {icon && <IconTile icon={icon} size="sm" />}
-        <p className="text-body-sm font-semibold text-muted leading-tight">{label}</p>
+        <p className="text-body-sm font-semibold text-muted leading-tight flex-1">{label}</p>
+        {to && <ChevronRight className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />}
       </div>
       <p className="text-kpi-sm sm:text-kpi text-accent-600">{value}</p>
       {hint && <p className="text-body-sm text-muted -mt-2">{hint}</p>}
-    </div>
+    </>
   );
+  const box = 'bg-white rounded-card shadow-card p-4 sm:p-5 flex flex-col gap-3';
+  if (to) {
+    return (
+      <Link to={to} {...(props as React.AnchorHTMLAttributes<HTMLAnchorElement>)} className={clsx(box, 'transition hover:-translate-y-0.5 hover:shadow-float focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-600 focus-visible:ring-offset-2', className)}>
+        {body}
+      </Link>
+    );
+  }
+  return <div className={clsx(box, className)} {...props}>{body}</div>;
 }
 
 /** Pair of figures in a grey panel ("Last nap / Awake time" layout). */

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '../../stores/auth.store';
 import { useOfflineStore } from '../../offline/sync';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Avatar, StatusChip, ValueCard } from '../../components/ui/Display';
 import { Tile } from '../../components/ui/Tile';
+import { PeriodPicker, Period, periodLabel, periodParams, readPeriod } from '../../components/ui/PeriodPicker';
 import { Baby, Users, FileText, BarChart3, Plus, ClipboardCheck, UserCheck, XCircle, CloudUpload, Search, ChevronRight } from 'lucide-react';
 import api from '../../services/api';
 
@@ -24,7 +25,14 @@ export function DashboardPage() {
   const waiting = useOfflineStore((s) => s.pending + s.rejected);
   const sessionResults = useOfflineStore((s) => s.results);
 
+  // The period (by date of birth) is kept in the address, so going back keeps it.
+  const [params, setParams] = useSearchParams();
+  const period = readPeriod(params);
+  const query = periodParams(period).toString();
+  const setPeriod = (p: Period) => setParams(periodParams(p), { replace: true });
+
   const [stats, setStats] = useState({
+    period: undefined as { from: string; to: string } | undefined,
     birthsThisMonth: null as number | null,
     parentsRegistered: null as number | null,
     certificatesGenerated: null as number | null,
@@ -34,7 +42,7 @@ export function DashboardPage() {
   useEffect(() => {
     async function fetchStats() {
       try {
-        const response = await api.get('/dashboard/stats');
+        const response = await api.get(`/dashboard/stats?${query}`);
         if (response.data?.success) {
           setStats(response.data.data);
         }
@@ -43,7 +51,7 @@ export function DashboardPage() {
       }
     }
     fetchStats();
-  }, []);
+  }, [query]);
 
   const canCreate = user?.roleName === 'DOCTOR' ||
                     user?.roleName === 'NURSE' ||
@@ -152,13 +160,25 @@ export function DashboardPage() {
         </Card>
       )}
 
-      {/* Cartes statistiques rapides */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <ValueCard icon={<Baby />} label="Naissances ce mois" value={formatStat(stats.birthsThisMonth)} />
-        <ValueCard icon={<Users />} label="Parents enregistrés" value={formatStat(stats.parentsRegistered)} />
-        <ValueCard icon={<FileText />} label="Actes générés" value={formatStat(stats.certificatesGenerated)} />
-        <ValueCard icon={<BarChart3 />} label="En attente" value={formatStat(stats.certificatesDraft)} />
-      </div>
+      {/* Cartes statistiques rapides — each opens its list for the same period */}
+      <section aria-label="Chiffres du centre" className="space-y-3">
+        <div className="flex flex-col gap-1">
+          <PeriodPicker value={period} onChange={setPeriod} idPrefix="dashboard-period" />
+          <p className="text-body-sm text-heading/80" data-testid="period-label">
+            Par date de naissance, {periodLabel(stats.period)}
+          </p>
+        </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <ValueCard icon={<Baby />} label={period.period === 'month' ? 'Naissances ce mois' : 'Naissances'}
+                     value={formatStat(stats.birthsThisMonth)} to={`/records/births?${query}`} data-testid="kpi-births" />
+          <ValueCard icon={<Users />} label="Parents enregistrés" value={formatStat(stats.parentsRegistered)}
+                     to={`/records/parents?${query}`} />
+          <ValueCard icon={<FileText />} label="Actes générés" value={formatStat(stats.certificatesGenerated)}
+                     to={`/records/certificates?${query}`} />
+          <ValueCard icon={<BarChart3 />} label="En attente" value={formatStat(stats.certificatesDraft)}
+                     to={`/records/drafts?${query}`} />
+        </div>
+      </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_400px] gap-5 items-start">
         {/* Raccourcis (Recherches) */}
@@ -190,8 +210,10 @@ export function DashboardPage() {
                     <span className="flex-1 min-w-0">
                       <span className="block text-body-md font-semibold text-heading truncate">{a.name}</span>
                       {a.at && <span className="block text-body-sm text-muted">{when(a.at)}</span>}
+                      {/* On phones the chip goes under the name, so the name keeps its width. */}
+                      <StatusChip tone={a.tone} className="mt-1 sm:hidden">{a.label}</StatusChip>
                     </span>
-                    <StatusChip tone={a.tone}>{a.label}</StatusChip>
+                    <StatusChip tone={a.tone} className="hidden sm:inline-flex">{a.label}</StatusChip>
                     <ChevronRight className="w-4 h-4 text-muted shrink-0 hidden sm:block" aria-hidden="true" />
                   </Link>
                 </li>
