@@ -1,28 +1,110 @@
 @import "tailwindcss";
 
 @theme {
-  --color-pdl-primary: #0B3056;
-  --color-pdl-secondary: #D97706;
-  --color-pdl-danger: #DC2626;
-  --color-pdl-bg: #F8FAFC;
+  /* Deep Teal / Petrol Blue Navigation & Action Palette (Reference Image 2) */
+  --color-pdl-sidebar: #06485A;
+  --color-pdl-primary: #06485A;
+  --color-pdl-active: #0879B9;
+  --color-pdl-hover: #0B647A;
+  --color-pdl-sidebar-dark: #043644;
+
+  /* Pale Lavender / Periwinkle Canvas & Crisp White Cards (Reference Image 1) */
+  --color-pdl-bg: #E9EAF7;
   --color-pdl-surface: #FFFFFF;
-  --color-pdl-border: #E2E8F0;
-  --color-pdl-text: #0F172A;
-  --color-pdl-text-muted: #475569;
-  
-  --font-sans: 'Inter', sans-serif;
-  
-  --text-stat-value-lg: 36px;
-  --text-stat-value-lg--line-height: 44px;
-  --text-stat-value-lg--letter-spacing: -0.03em;
+  --color-pdl-surface-muted: #F5F6FC;
+  --color-pdl-border: #D5D8EC;
+
+  /* Chart Accents — Purple / Mauve / Lavender (Reference Image 1) */
+  --color-pdl-accent: #9566A8;
+  --color-pdl-accent-deep: #4A1D6B;
+  --color-pdl-accent-bar: #939ED8;
+  --color-pdl-accent-warm: #C8A895;
+  --color-pdl-accent-rose: #A84A84;
+
+  /* Semantic & Typography */
+  --color-pdl-secondary: #0879B9;
+  --color-pdl-danger: #DC2626;
+  --color-pdl-success: #0F766E;
+  --color-pdl-text: #1B2432;
+  --color-pdl-text-muted: #5A647A;
+
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  --text-stat-value-lg: 30px;
+  --text-stat-value-lg--line-height: 36px;
+  --text-stat-value-lg--letter-spacing: -0.025em;
   --text-stat-value-lg--font-weight: 700;
 }
 
 @layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
   body {
-    background-color: var(--color-pdl-bg);
-    color: var(--color-pdl-text);
+    background-color: #E9EAF7;
+    color: #1B2432;
     font-family: var(--font-sans);
     font-feature-settings: "tnum" 1, "cv05" 1;
+    -webkit-font-smoothing: antialiased;
   }
+}
+
+/* Custom range slider for sidebar year filter (Reference Image 2 style) */
+input[type="range"].pdl-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: rgba(255, 255, 255, 0.35);
+  height: 4px;
+  border-radius: 9999px;
+  outline: none;
+}
+
+input[type="range"].pdl-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #FFFFFF;
+  border: 2px solid #0879B9;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+input[type="range"].pdl-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #FFFFFF;
+  border: 2px solid #0879B9;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+/* Leaflet tooltip polish */
+.leaflet-tooltip {
+  border-radius: 8px !important;
+  border: 1px solid #D5D8EC !important;
+  box-shadow: 0 6px 20px rgba(6, 72, 90, 0.14) !important;
+  padding: 8px 10px !important;
+  font-family: var(--font-sans) !important;
+}
+
+/* Subtle custom scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(6, 72, 90, 0.25);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(6, 72, 90, 0.45);
 }

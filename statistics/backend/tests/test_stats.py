@@ -194,3 +194,38 @@ def test_territory_map_respects_zone(client, as_role, geo):
     assert rows and {r["province_name"] for r in rows} == {"Sud-Kivu"}
     doctor = as_role(typ="staff", role="DOCTOR", province_id=geo["kinshasa"])
     assert {r["province_name"] for r in client.get("/api/stats/map/territories", headers=doctor).json()} == {"Kinshasa"}
+
+
+# ── Analytics endpoint ──────────────────────────────────────────────────────────
+
+def test_analytics_matches_kpi_and_filters(client, as_role):
+    h = as_role()
+    kpi = client.get("/api/stats/kpi", headers=h).json()
+    data = client.get("/api/stats/analytics", headers=h).json()
+    assert data["kpi"]["population_totale"] == kpi["population_totale"]
+    assert data["kpi"]["hommes"] == kpi["hommes"]
+    assert data["kpi"]["femmes"] == kpi["femmes"]
+    assert data["kpi"]["enfants"] == kpi["enfants"]
+    assert data["kpi"]["naissances_periode"] == kpi["enfants"]
+    assert data["kpi"]["garcons"] + data["kpi"]["filles"] <= kpi["enfants"]
+    assert sum(r["total"] for r in data["births_by_year"]) == data["kpi"]["naissances_periode"]
+
+    # Year range filter narrows period births while preserving valid bounds
+    if data["year_bounds"]["max_year"]:
+        y = data["year_bounds"]["max_year"]
+        sub = client.get(f"/api/stats/analytics?year_from={y}&year_to={y}", headers=h).json()
+        assert [r["year"] for r in sub["births_by_year"]] == [y]
+        assert sub["kpi"]["naissances_periode"] == sub["births_by_year"][0]["total"]
+
+    # Invalid year window rejected
+    assert client.get("/api/stats/analytics?year_from=2025&year_to=2020", headers=h).status_code == 400
+
+
+def test_analytics_respects_rbac_and_zone(client, as_role, geo):
+    assert client.get("/api/stats/analytics").status_code == 401
+    assert client.get("/api/stats/analytics", headers=as_role(typ="staff", role="NURSE")).status_code == 403
+    h_doc = as_role(typ="staff", role="DOCTOR", province_id=geo["kinshasa"])
+    r = client.get("/api/stats/analytics", headers=h_doc)
+    assert r.status_code == 200
+    assert {a["province_name"] for a in r.json()["area_table"]} == {"Kinshasa"}
+    assert client.get(f"/api/stats/analytics?province_id={geo['sud_kivu']}", headers=h_doc).status_code == 403

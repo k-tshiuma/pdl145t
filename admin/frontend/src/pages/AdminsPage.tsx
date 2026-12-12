@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
-import { KeyRound, Plus, Power, ShieldCheck, Trash2, Unlock } from 'lucide-react';
+import { CheckCircle2, Eye, KeyRound, Plus, Power, RotateCcw, Shield, ShieldCheck, Trash2, Unlock } from 'lucide-react';
 import { api, errorMessage } from '../services/api';
 import { areaLabel, useGeo, usePaged } from '../services/hooks';
 import { useMe } from '../stores/auth.store';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Select } from '../components/ui/Select';
-import { Badge, Card, ErrorBanner, formatDate, Modal, OneTimePassword, PageHeader, Pagination, StatusBadge, Table } from '../components/ui/kit';
+import { Badge, Card, ErrorBanner, formatDate, Modal, OneTimePassword, PageHeader, Pagination, StatCard, StatusBadge, Table } from '../components/ui/kit';
 import { ROLE_LABELS, type Admin, type AdminRole } from '../types';
 
 const ROLE_OPTIONS = Object.entries(ROLE_LABELS).map(([value, label]) => ({ value, label }));
@@ -83,14 +83,14 @@ function CreateAdmin({ onClose, onCreated }: { onClose: () => void; onCreated: (
           <Input label="Post-nom" {...register('post_name')} />
           <Input label="Nom d'utilisateur" required error={errors.username && 'Lettres, chiffres, point, tiret (3 min.)'}
                  {...register('username', { required: true, pattern: /^[a-zA-Z0-9._-]{3,60}$/ })} />
-          <Input label="N° national d'identité" required error={errors.national_id && 'Requis'} {...register('national_id', { required: true, minLength: 3 })} />
-          <Input label="N° de service" required error={errors.service_number && 'Requis'} {...register('service_number', { required: true })} />
+          <Input label="N° national d'identité" required isIdField error={errors.national_id && 'Requis'} {...register('national_id', { required: true, minLength: 3 })} />
+          <Input label="N° de service" required isIdField error={errors.service_number && 'Requis'} {...register('service_number', { required: true })} />
           <ScopeFields form={form} />
           <Input label="Téléphone" {...register('phone')} />
           <Input label="E-mail" type="email" {...register('email')} />
           <Input label="Adresse" {...register('address')} />
         </div>
-        <div className="flex justify-end gap-3">
+        <div className="flex justify-end gap-2.5 pt-3 border-t border-[#ECEEF8]">
           <Button type="button" variant="secondary" onClick={onClose}>Annuler</Button>
           <Button type="submit" loading={isSubmitting}>Créer le compte</Button>
         </div>
@@ -114,8 +114,10 @@ function ChangeRole({ admin, onClose, onSaved }: { admin: Admin; onClose: () => 
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
         <ErrorBanner message={error} />
         <ScopeFields form={form} />
-        <p className="text-body-sm text-on-surface-variant">Les sessions de ce compte seront fermées pour appliquer les nouveaux droits.</p>
-        <div className="flex justify-end gap-3">
+        <p className="text-[12px] text-[#5A647A] bg-[#F5F6FC] border border-[#E4E7F4] rounded-lg px-3.5 py-2.5">
+          Les sessions de ce compte seront fermées pour appliquer les nouveaux droits.
+        </p>
+        <div className="flex justify-end gap-2.5 pt-2 border-t border-[#ECEEF8]">
           <Button type="button" variant="secondary" onClick={onClose}>Annuler</Button>
           <Button type="submit" loading={form.formState.isSubmitting}>Enregistrer</Button>
         </div>
@@ -123,6 +125,12 @@ function ChangeRole({ admin, onClose, onSaved }: { admin: Admin; onClose: () => 
     </Modal>
   );
 }
+
+const ROLE_BADGE_TONE: Record<AdminRole, 'purple' | 'blue' | 'teal'> = {
+  SUPER_ADMIN: 'purple',
+  ADMIN: 'blue',
+  AUDITOR: 'teal',
+};
 
 export function AdminsPage() {
   const me = useMe();
@@ -141,66 +149,199 @@ export function AdminsPage() {
     try { const { data } = await fn(); after?.(data); reload(); } catch (err) { setActionError(errorMessage(err)); }
   };
 
+  const pageRows = result?.data ?? [];
+  const superCount = pageRows.filter((a) => a.role === 'SUPER_ADMIN').length;
+  const auditorCount = pageRows.filter((a) => a.role === 'AUDITOR').length;
+  const activeCount = pageRows.filter((a) => a.status === 'ACTIVE').length;
+  const hasFilters = Boolean(filters.q || filters.role || filters.status);
+
   return (
-    <>
-      <PageHeader title="Administrateurs" subtitle="Super administrateurs, administrateurs et auditeurs"
-                  action={isSuper && <Button onClick={() => setCreating(true)}><Plus className="w-4 h-4 mr-1 inline" /> Nouvel administrateur</Button>} />
+    <div className="space-y-4">
+      <PageHeader
+        title="Administrateurs"
+        subtitle="Super administrateurs, administrateurs et auditeurs"
+        action={
+          isSuper && (
+            <Button onClick={() => setCreating(true)}>
+              <Plus className="w-4 h-4" /> Nouvel administrateur
+            </Button>
+          )
+        }
+      />
+
+      {/* Executive KPI Summary Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+        <StatCard
+          label="Total administrateurs"
+          value={result?.total ?? 0}
+          hint={hasFilters ? 'Résultats filtrés' : 'Comptes privilégiés'}
+          icon={<ShieldCheck className="w-4 h-4" />}
+          accent="#06485A"
+        />
+        <StatCard
+          label="Actifs (page)"
+          value={`${activeCount} / ${pageRows.length}`}
+          hint="Comptes opérationnels"
+          icon={<CheckCircle2 className="w-4 h-4" />}
+          accent="#0879B9"
+        />
+        <StatCard
+          label="Super administrateurs"
+          value={superCount}
+          hint="Sur la page courante"
+          icon={<Shield className="w-4 h-4" />}
+          accent="#4A1D6B"
+        />
+        <StatCard
+          label="Auditeurs"
+          value={auditorCount}
+          hint="Sur la page courante"
+          icon={<Eye className="w-4 h-4" />}
+          accent="#9566A8"
+        />
+      </div>
+
       <Card>
-        <div className="grid md:grid-cols-3 gap-3 mb-4">
-          <Input label="Rechercher" placeholder="Nom ou identifiant" value={filters.q}
-                 onChange={(e) => setFilters({ ...filters, q: e.target.value, page: 1 })} />
-          <Select label="Rôle" placeholder="Tous" value={filters.role} options={ROLE_OPTIONS}
-                  onChange={(e) => setFilters({ ...filters, role: e.target.value, page: 1 })} />
-          <Select label="Statut" placeholder="Tous" value={filters.status}
-                  options={[{ value: 'ACTIVE', label: 'Actif' }, { value: 'INACTIVE', label: 'Inactif' }]}
-                  onChange={(e) => setFilters({ ...filters, status: e.target.value, page: 1 })} />
+        <div className="bg-[#F5F6FC] border border-[#E4E7F4] rounded-lg p-3.5 mb-4">
+          <div className="grid md:grid-cols-3 gap-3">
+            <Input
+              label="Rechercher"
+              placeholder="Nom ou identifiant"
+              value={filters.q}
+              onChange={(e) => setFilters({ ...filters, q: e.target.value, page: 1 })}
+            />
+            <Select
+              label="Rôle"
+              placeholder="Tous"
+              value={filters.role}
+              options={ROLE_OPTIONS}
+              onChange={(e) => setFilters({ ...filters, role: e.target.value, page: 1 })}
+            />
+            <Select
+              label="Statut"
+              placeholder="Tous"
+              value={filters.status}
+              options={[{ value: 'ACTIVE', label: 'Actif' }, { value: 'INACTIVE', label: 'Inactif' }]}
+              onChange={(e) => setFilters({ ...filters, status: e.target.value, page: 1 })}
+            />
+          </div>
+          {hasFilters && (
+            <div className="mt-2.5 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setFilters({ q: '', role: '', status: '', page: 1 })}
+                className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#0879B9] hover:text-[#06485A] cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" /> Réinitialiser les filtres
+              </button>
+            </div>
+          )}
         </div>
+
         <ErrorBanner message={error ?? actionError} />
+
         <Table head={['Nom', 'Rôle', 'Zone', 'Statut', 'Dernière connexion', '']} empty={result?.data.length === 0}>
           {result?.data.map((a) => {
             const self = a.id === me?.id;
             return (
-              <tr key={a.id} className="border-b border-outline-variant/50 last:border-0">
-                <td className="py-3 pr-4"><p className="font-semibold text-ink">{a.first_name} {a.last_name}{self && ' (vous)'}</p><p className="text-on-surface-variant">{a.username}</p></td>
-                <td className="py-3 pr-4">{ROLE_LABELS[a.role]}</td>
-                <td className="py-3 pr-4">{scopeText(a)}</td>
-                <td className="py-3 pr-4 space-x-1">
+              <tr key={a.id} className="hover:bg-[#F5F6FC] transition-colors">
+                <td className="py-2.5 px-3.5">
+                  <p className="font-semibold text-[#1B2432]">
+                    {a.first_name} {a.last_name}
+                    {self && <span className="text-[#0879B9] font-medium"> (vous)</span>}
+                  </p>
+                  <p className="text-[11.5px] font-mono text-[#5A647A]">{a.username}</p>
+                </td>
+                <td className="py-2.5 px-3.5">
+                  <Badge tone={ROLE_BADGE_TONE[a.role]}>{ROLE_LABELS[a.role]}</Badge>
+                </td>
+                <td className="py-2.5 px-3.5 text-[#1B2432]">{scopeText(a)}</td>
+                <td className="py-2.5 px-3.5 space-x-1 whitespace-nowrap">
                   <StatusBadge status={a.status} />
                   {a.locked && <Badge tone="red">Verrouillé</Badge>}
                   {a.must_change_password && <Badge tone="amber">Provisoire</Badge>}
                 </td>
-                <td className="py-3 pr-4">{formatDate(a.last_login, true)}</td>
-                <td className="py-3 text-right whitespace-nowrap">
-                  {isSuper && !self && <>
-                    <button title="Changer le rôle" className="p-2 hover:bg-gray-100 rounded" onClick={() => setRoleOf(a)}><ShieldCheck className="w-4 h-4" /></button>
-                    <button title="Nouveau mot de passe provisoire" className="p-2 hover:bg-gray-100 rounded"
-                            onClick={() => confirm(`Réinitialiser le mot de passe de ${a.username} ?`) &&
-                              act(() => api.post(`/admin/admins/${a.id}/reset-password`), (d) => setPassword({ username: a.username, password: d.oneTimePassword }))}>
-                      <KeyRound className="w-4 h-4" />
-                    </button>
-                    {a.locked && <button title="Déverrouiller" className="p-2 hover:bg-gray-100 rounded"
-                                         onClick={() => act(() => api.post(`/admin/admins/${a.id}/unlock`))}><Unlock className="w-4 h-4" /></button>}
-                    <button title={a.status === 'ACTIVE' ? 'Désactiver' : 'Activer'} className="p-2 hover:bg-gray-100 rounded"
-                            onClick={() => act(() => api.post(`/admin/admins/${a.id}/${a.status === 'ACTIVE' ? 'deactivate' : 'activate'}`))}>
-                      <Power className="w-4 h-4" />
-                    </button>
-                    <button title="Supprimer" className="p-2 hover:bg-red-50 text-error rounded"
-                            onClick={() => confirm(`Supprimer définitivement ${a.username} ?`) && act(() => api.delete(`/admin/admins/${a.id}`))}>
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </>}
+                <td className="py-2.5 px-3.5 text-[#5A647A] tabular-nums whitespace-nowrap">
+                  {formatDate(a.last_login, true)}
+                </td>
+                <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
+                  {isSuper && !self && (
+                    <>
+                      <button
+                        title="Changer le rôle"
+                        className="p-1.5 text-[#4A1D6B] hover:bg-[#E9EAF7] rounded-md transition-colors cursor-pointer"
+                        onClick={() => setRoleOf(a)}
+                      >
+                        <ShieldCheck className="w-4 h-4" />
+                      </button>
+                      <button
+                        title="Nouveau mot de passe provisoire"
+                        className="p-1.5 text-[#06485A] hover:bg-[#E9EAF7] rounded-md transition-colors cursor-pointer ml-0.5"
+                        onClick={() => confirm(`Réinitialiser le mot de passe de ${a.username} ?`) &&
+                          act(() => api.post(`/admin/admins/${a.id}/reset-password`), (d) => setPassword({ username: a.username, password: d.oneTimePassword }))}
+                      >
+                        <KeyRound className="w-4 h-4" />
+                      </button>
+                      {a.locked && (
+                        <button
+                          title="Déverrouiller"
+                          className="p-1.5 text-[#0879B9] hover:bg-[#E9EAF7] rounded-md transition-colors cursor-pointer ml-0.5"
+                          onClick={() => act(() => api.post(`/admin/admins/${a.id}/unlock`))}
+                        >
+                          <Unlock className="w-4 h-4" />
+                        </button>
+                      )}
+                      <button
+                        title={a.status === 'ACTIVE' ? 'Désactiver' : 'Activer'}
+                        className="p-1.5 text-[#0879B9] hover:bg-[#E9EAF7] rounded-md transition-colors cursor-pointer ml-0.5"
+                        onClick={() => act(() => api.post(`/admin/admins/${a.id}/${a.status === 'ACTIVE' ? 'deactivate' : 'activate'}`))}
+                      >
+                        <Power className="w-4 h-4" />
+                      </button>
+                      <button
+                        title="Supprimer"
+                        className="p-1.5 text-[#DC2626] hover:bg-[#FEF2F2] rounded-md transition-colors cursor-pointer ml-0.5"
+                        onClick={() => confirm(`Supprimer définitivement ${a.username} ?`) && act(() => api.delete(`/admin/admins/${a.id}`))}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </>
+                  )}
                 </td>
               </tr>
             );
           })}
         </Table>
-        {result && <Pagination page={result.page} totalPages={result.totalPages} total={result.total}
-                               onChange={(page) => setFilters({ ...filters, page })} />}
+        {result && (
+          <Pagination
+            page={result.page}
+            totalPages={result.totalPages}
+            total={result.total}
+            onChange={(page) => setFilters({ ...filters, page })}
+          />
+        )}
       </Card>
-      {creating && <CreateAdmin onClose={() => setCreating(false)}
-                                onCreated={(u, pw) => { setCreating(false); setPassword({ username: u, password: pw }); reload(); }} />}
-      {roleOf && <ChangeRole admin={roleOf} onClose={() => setRoleOf(null)} onSaved={() => { setRoleOf(null); reload(); }} />}
-      {password && <OneTimePassword username={password.username} password={password.password} onClose={() => setPassword(null)} />}
-    </>
+
+      {creating && (
+        <CreateAdmin
+          onClose={() => setCreating(false)}
+          onCreated={(u, pw) => { setCreating(false); setPassword({ username: u, password: pw }); reload(); }}
+        />
+      )}
+      {roleOf && (
+        <ChangeRole
+          admin={roleOf}
+          onClose={() => setRoleOf(null)}
+          onSaved={() => { setRoleOf(null); reload(); }}
+        />
+      )}
+      {password && (
+        <OneTimePassword
+          username={password.username}
+          password={password.password}
+          onClose={() => setPassword(null)}
+        />
+      )}
+    </div>
   );
 }
